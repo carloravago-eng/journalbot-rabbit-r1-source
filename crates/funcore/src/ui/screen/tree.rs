@@ -34,6 +34,7 @@ pub(in crate::ui) const NOTHING: &str = "<svg viewBox=\"0 0 1 1\"><path d=\"M0 0
 const TODAYS_READY: &str = "TODAY'S READY";
 const MEMORY_WORD: &str = "WHAT IT KEEPS OF YOU";
 const DAYS_WORD: &str = "WHAT WAS SAID, DAY BY DAY";
+const JOURNAL_WORD: &str = "WHAT WAS WRITTEN, DAY BY DAY";
 const FORGET_WORD: &str = "THE THREAD IT IS GIVEN EVERY TURN";
 
 #[derive(Clone, Copy)]
@@ -196,7 +197,8 @@ const TOOLS: [Node; 6] = [
 ];
 pub(super) const MEMORY_ICON: &str = icon!("person_book");
 pub(super) const DAYS_ICON: &str = icon!("calendar_month");
-const ROBOT_SETTINGS: [Node; 8] = [
+pub(super) const JOURNAL_ICON: &str = icon!("auto_stories");
+const ROBOT_SETTINGS: [Node; 9] = [
     menu(Menu::Tools, icon!("handyman"), &TOOLS),
     setting(scene::CHAT_MODEL, MODEL_ICON, Setting::Model(Task::Chat)),
     setting(scene::CHAT_REASONING, EFFORT_ICON, Setting::Effort(Task::Chat)),
@@ -204,6 +206,7 @@ const ROBOT_SETTINGS: [Node; 8] = [
     setting(scene::RECOLLECTION_REASONING, EFFORT_ICON, Setting::Effort(Task::Recollect)),
     screen(scene::MEMORY, MEMORY_ICON, Destination::Memory),
     screen(scene::DAYS, DAYS_ICON, Destination::Days),
+    screen(scene::JOURNAL, JOURNAL_ICON, Destination::Journal),
     leaf(scene::FORGET, icon!("delete_history"), Use::Forget),
 ];
 const SIGNAL_SETTINGS: [Node; 10] = [
@@ -716,6 +719,7 @@ impl Ui {
             Destination::Debug => self.open_debug(),
             Destination::Memory => self.open_memos(Shelf::Facts),
             Destination::Days => self.open_memos(Shelf::Days),
+            Destination::Journal => self.open_memos(Shelf::Journal),
         }
         None
     }
@@ -921,6 +925,7 @@ impl Ui {
             Destination::Calls => self.write_calls_word(text),
             Destination::Memory => text.push_str(MEMORY_WORD),
             Destination::Days => text.push_str(DAYS_WORD),
+            Destination::Journal => text.push_str(JOURNAL_WORD),
             _ => {}
         }
     }

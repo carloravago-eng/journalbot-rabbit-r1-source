@@ -12,6 +12,8 @@ pub enum Shelf {
     Facts,
     // The days of the robot's conversation.
     Days,
+    // The owner's saved journal entries.
+    Journal,
 }
 
 impl Shelf {
@@ -20,12 +22,12 @@ impl Shelf {
         match self {
             Shelf::Notes => Some(SummaryKind::Note),
             Shelf::Talks => Some(SummaryKind::Talk),
-            Shelf::News | Shelf::Facts | Shelf::Days => None,
+            Shelf::News | Shelf::Facts | Shelf::Days | Shelf::Journal => None,
         }
     }
 
     // True for the robot's shelves, which the conversation keeps and nothing reads aloud.
     pub(crate) const fn is_robots(self) -> bool {
-        matches!(self, Shelf::Facts | Shelf::Days)
+        matches!(self, Shelf::Facts | Shelf::Days | Shelf::Journal)
     }
 }

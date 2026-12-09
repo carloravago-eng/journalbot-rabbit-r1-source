@@ -185,7 +185,7 @@ impl Shared<Robot> {
             self.read_store(|store| (store.memory.clone(), store.robot.as_ref().and_then(RobotState::plan)));
         let now = Moment::from_seconds(clock::local());
         let days = files::read_recall_days(&self.job.data, &now.to_compact_date());
-        let check_in = self.is_journaling().then(|| files::read_journal(&self.job.data, &now));
+        let check_in = self.is_journaling().then(|| files::read_journal(&self.job.data, &now.to_compact_date()));
         let text = instructions::to_instructions(&memory, plan.as_ref(), check_in.as_deref(), &days, tools);
         instructions.insert(Instructions::new(text, tools, sys::monotonic())).text.clone()
     }

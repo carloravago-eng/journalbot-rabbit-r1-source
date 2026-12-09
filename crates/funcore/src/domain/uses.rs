@@ -66,6 +66,7 @@ impl Use {
                 Destination::Debug => "debug",
                 Destination::Memory => "memory",
                 Destination::Days => "days",
+                Destination::Journal => "journal",
             },
         }
     }

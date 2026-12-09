@@ -76,7 +76,7 @@ impl ReadingSource {
             ReadingSource::Text(Shelf::Talks) => Kind::TalkReading,
             ReadingSource::Text(Shelf::News) => Kind::NewsReading,
             // Never read aloud; the conversation's own, as its replies are.
-            ReadingSource::Text(Shelf::Facts | Shelf::Days) | ReadingSource::Reply => Kind::Chat,
+            ReadingSource::Text(Shelf::Facts | Shelf::Days | Shelf::Journal) | ReadingSource::Reply => Kind::Chat,
             ReadingSource::Signal => Kind::SignalReading,
             ReadingSource::Web => Kind::WebReading,
         }
@@ -93,6 +93,8 @@ mod tests {
             (ReadingSource::Text(Shelf::Notes), Kind::NoteReading),
             (ReadingSource::Text(Shelf::Talks), Kind::TalkReading),
             (ReadingSource::Text(Shelf::News), Kind::NewsReading),
+            (ReadingSource::Text(Shelf::Days), Kind::Chat),
+            (ReadingSource::Text(Shelf::Journal), Kind::Chat),
             (ReadingSource::Reply, Kind::Chat),
             (ReadingSource::Signal, Kind::SignalReading),
             (ReadingSource::Web, Kind::WebReading),

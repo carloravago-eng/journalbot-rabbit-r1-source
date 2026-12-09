@@ -210,6 +210,7 @@ pub(crate) const fn shelf_names(shelf: Shelf) -> (&'static str, &'static str) {
         Shelf::News => (NEWS, EDITION),
         Shelf::Facts => (MEMORY, "FACT"),
         Shelf::Days => (DAYS, "DAY"),
+        Shelf::Journal => (JOURNAL, "ENTRY"),
     }
 }
 
@@ -304,11 +305,13 @@ mod tests {
             (Scene::Entries(Shelf::News), ("NEWS", "")),
             (Scene::Entries(Shelf::Facts), ("MEMORY", "")),
             (Scene::Entries(Shelf::Days), ("DAYS", "")),
+            (Scene::Entries(Shelf::Journal), ("JOURNAL", "")),
             (Scene::Entry(Shelf::Notes), ("NOTE", "")),
             (Scene::Entry(Shelf::Talks), ("TRANSLATION", "")),
             (Scene::Entry(Shelf::News), ("EDITION", "")),
             (Scene::Entry(Shelf::Facts), ("FACT", "")),
             (Scene::Entry(Shelf::Days), ("DAY", "")),
+            (Scene::Entry(Shelf::Journal), ("ENTRY", "")),
             (Scene::Reader, ("READER", "")),
             (Scene::Talk, ("TRANSLATOR", "")),
             (Scene::Chat { is_muted: false }, ("CHAT", "")),

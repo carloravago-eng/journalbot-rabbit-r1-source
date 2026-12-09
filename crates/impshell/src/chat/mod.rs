@@ -16,7 +16,7 @@ use r1_funcore::domain::chat::tools::Act;
 use r1_funcore::domain::chat::transcript::{self, Entry};
 use r1_funcore::domain::chat::{
     JOURNAL_LINE, NEARLY_FULL_LINE, NO_PARTITION_LINE, WAKE_LINE, previous_day, start_day, to_day_entry,
-    to_fact_entries, to_forgotten_line, to_listed_days,
+    to_fact_entries, to_forgotten_line, to_journal_entry, to_listed_days,
 };
 use r1_funcore::domain::settings::Settings;
 use r1_funcore::domain::shelf::Shelf;
@@ -265,6 +265,13 @@ impl Shared<Robot> {
                     to_day_entry(day, recollection, words)
                 };
                 to_listed_days(files::talk_days(data)).into_iter().map(day_entry).collect()
+            }
+            Shelf::Journal => {
+                let journal_entry = |day: String| {
+                    let text = files::read_journal(data, &day);
+                    to_journal_entry(day, text)
+                };
+                to_listed_days(files::journal_days(data)).into_iter().map(journal_entry).collect()
             }
             Shelf::Notes | Shelf::Talks | Shelf::News => return,
         };

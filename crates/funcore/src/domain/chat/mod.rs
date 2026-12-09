@@ -93,6 +93,12 @@ pub fn to_day_entry(day: String, recollection: Option<String>, words: String) ->
     Memo { stem: day, seconds: 0, words, summary: recollection, rundowns: Vec::new() }
 }
 
+/// A day's journal entry as its list shows it: its own words, or none where that day holds none.
+pub fn to_journal_entry(day: String, text: String) -> Memo {
+    let summary = Some(text).filter(|text| !text.trim().is_empty());
+    Memo { stem: day, seconds: 0, words: None, summary, rundowns: Vec::new() }
+}
+
 /// The log line of what was forgotten, which names no fact.
 pub fn to_forgotten_line(lapse: &Lapse) -> String {
     match lapse {
@@ -156,6 +162,9 @@ mod tests {
         );
         let day = to_day_entry("20261016".into(), None, " ".into());
         assert_eq!((day.summary, day.words), (None, None), "a day of no words has no conversation to read");
+        let entry = to_journal_entry("20261016".into(), "## Day\n\nQuiet.".into());
+        assert_eq!(entry.summary.as_deref(), Some("## Day\n\nQuiet."));
+        assert_eq!(to_journal_entry("20261017".into(), " ".into()).summary, None, "a day of no text has none kept");
         assert_eq!(to_forgotten_line(&Lapse::Fact("Likes tea.".into())), "chat: a fact is forgotten");
         assert_eq!(
             to_forgotten_line(&Lapse::Day("20261016".into())),

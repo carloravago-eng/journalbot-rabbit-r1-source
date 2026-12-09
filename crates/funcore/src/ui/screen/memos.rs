@@ -1,6 +1,6 @@
 use super::action::Action;
 use super::bar::BarWords;
-use super::tree::{DAYS_ICON, MEMORY_ICON, NEWS_ICON, NOTES_ICON, TRANSLATE_ICON};
+use super::tree::{DAYS_ICON, JOURNAL_ICON, MEMORY_ICON, NEWS_ICON, NOTES_ICON, TRANSLATE_ICON};
 use super::{BACKWARD, FORWARD, Stopwatch, View};
 use crate::base::text::has_words;
 use crate::base::time::stamp::{parse_compact_day, parse_stamp};
@@ -38,6 +38,7 @@ const WORDS: &str = "TRANSCRIPT";
 const REMARKS: &str = "CONVERSATION";
 const FACT: &str = "FACT";
 const RECOLLECTION: &str = "RECOLLECTION";
+const ENTRY: &str = "ENTRY";
 const FORGET: &str = "FORGET";
 const ALWAYS: &str = "always";
 const NO_ENTRY: &str = "NONE YET";
@@ -62,14 +63,14 @@ pub(super) const ICONS: [&str; 8] =
 const fn first_entry(shelf: Shelf) -> usize {
     match shelf {
         Shelf::Notes | Shelf::Talks => 1,
-        Shelf::News | Shelf::Facts | Shelf::Days => 0,
+        Shelf::News | Shelf::Facts | Shelf::Days | Shelf::Journal => 0,
     }
 }
 
 // Nothing works on the robot's entries, whose words are never shown.
 const fn work_words(shelf: Shelf) -> (&'static str, &'static str) {
     match shelf {
-        Shelf::Notes | Shelf::Talks | Shelf::Facts | Shelf::Days => (TRANSCRIBING, SUMMARIZING),
+        Shelf::Notes | Shelf::Talks | Shelf::Facts | Shelf::Days | Shelf::Journal => (TRANSCRIBING, SUMMARIZING),
         Shelf::News => (GATHERING, WRITING),
     }
 }
@@ -81,13 +82,14 @@ const fn icon_of(shelf: Shelf) -> &'static str {
         Shelf::News => NEWS_ICON,
         Shelf::Facts => MEMORY_ICON,
         Shelf::Days => DAYS_ICON,
+        Shelf::Journal => JOURNAL_ICON,
     }
 }
 
 const fn mark_of(shelf: Shelf) -> &'static str {
     match shelf {
         Shelf::Notes => SOUND_MARK,
-        Shelf::Talks | Shelf::News | Shelf::Facts | Shelf::Days => icon_of(shelf),
+        Shelf::Talks | Shelf::News | Shelf::Facts | Shelf::Days | Shelf::Journal => icon_of(shelf),
     }
 }
 
@@ -95,14 +97,14 @@ const fn mark_of(shelf: Shelf) -> &'static str {
 fn dating(shelf: Shelf, stem: &str) -> String {
     match shelf {
         Shelf::Facts => fact_day(stem).unwrap_or_else(|| ALWAYS.into()),
-        Shelf::Notes | Shelf::Talks | Shelf::News | Shelf::Days => stem.into(),
+        Shelf::Notes | Shelf::Talks | Shelf::News | Shelf::Days | Shelf::Journal => stem.into(),
     }
 }
 
 pub(super) fn entry_name(shelf: Shelf, stem: &str) -> String {
     match shelf {
         Shelf::Notes | Shelf::Talks => to_entry_name(stem),
-        Shelf::News | Shelf::Facts | Shelf::Days => to_edition_name(&dating(shelf, stem)),
+        Shelf::News | Shelf::Facts | Shelf::Days | Shelf::Journal => to_edition_name(&dating(shelf, stem)),
     }
 }
 
@@ -110,7 +112,7 @@ fn lapse_of(shelf: Shelf, stem: String) -> Option<Lapse> {
     match shelf {
         Shelf::Facts => Some(Lapse::Fact(stem)),
         Shelf::Days => Some(Lapse::Day(stem)),
-        Shelf::Notes | Shelf::Talks | Shelf::News => None,
+        Shelf::Notes | Shelf::Talks | Shelf::News | Shelf::Journal => None,
     }
 }
 
@@ -237,6 +239,14 @@ fn write_memos_speech(ui: &Ui, text: &mut String) {
             Some(day) => write!(text, "{count} day{plural}, the newest {} {}.", day.day, day.month_name()),
             None => write!(text, "{count} day{plural}."),
         },
+        (Shelf::Journal, None) => text.write_str("No entries yet."),
+        (Shelf::Journal, Some(memo)) => {
+            let noun = if count == 1 { "entry" } else { "entries" };
+            match day_of(&memo.stem) {
+                Some(day) => write!(text, "{count} {noun}, the newest {} {}.", day.day, day.month_name()),
+                None => write!(text, "{count} {noun}."),
+            }
+        }
     };
 }
 
@@ -256,6 +266,7 @@ fn write_memo_speech(ui: &Ui, text: &mut String) {
         (Shelf::News, Some(day)) => write!(text, "The edition of {}.", day.weekday_name()),
         (Shelf::Facts, Some(day)) => write!(text, "Learned {} {}.", day.day, day.month_name()),
         (Shelf::Days, Some(day)) => write!(text, "What was said {} {}.", day.day, day.month_name()),
+        (Shelf::Journal, Some(day)) => write!(text, "The entry of {} {}.", day.day, day.month_name()),
     };
 }
 
@@ -297,9 +308,12 @@ impl Ui {
             }
             (Text::Summary, Shelf::Facts) => (FACT, MEMORY_ICON),
             (Text::Summary, Shelf::Days) => (RECOLLECTION, SUMMARY_ICON),
+            (Text::Summary, Shelf::Journal) => (ENTRY, JOURNAL_ICON),
             (Text::Summary, Shelf::Notes | Shelf::Talks | Shelf::News) => (SUMMARY, SUMMARY_ICON),
             (Text::Words, Shelf::Notes) => (WORDS, WORDS_ICON),
-            (Text::Words, Shelf::Talks | Shelf::Facts | Shelf::Days | Shelf::News) => (REMARKS, REMARKS_ICON),
+            (Text::Words, Shelf::Talks | Shelf::Facts | Shelf::Days | Shelf::News | Shelf::Journal) => {
+                (REMARKS, REMARKS_ICON)
+            }
         };
         (name.into(), icon)
     }
@@ -309,7 +323,7 @@ impl Ui {
             return Vec::new();
         };
         let play = (self.memos.shelf == Shelf::Notes).then_some(PageLine::Play);
-        let delete = (self.memos.shelf != Shelf::News).then_some(PageLine::Delete);
+        let delete = (!matches!(self.memos.shelf, Shelf::News | Shelf::Journal)).then_some(PageLine::Delete);
         let rundowns = (0..memo.rundowns.len()).map(Text::Rundown);
         let texts =
             [Text::Summary, Text::Words].into_iter().chain(rundowns).filter(|text| body_of(memo, *text).is_some());
@@ -457,7 +471,7 @@ impl Ui {
         let (writing, summarizing) = match self.visible_shelf() {
             Some(Shelf::News) => (memos.editor.0.as_deref(), memos.editor.1.as_deref()),
             Some(Shelf::Talks) => memos.scribe.names_of(SummaryKind::Talk),
-            Some(Shelf::Facts | Shelf::Days) => (None, None),
+            Some(Shelf::Facts | Shelf::Days | Shelf::Journal) => (None, None),
             Some(Shelf::Notes) | None => memos.scribe.names_of(SummaryKind::Note),
         };
         let is_same = playing == memos.playing.as_deref()
@@ -533,7 +547,7 @@ impl Ui {
             }
             (None, Shelf::Notes) => Item::new("RECORD", "A NEW NOTE").with_recording(),
             (None, Shelf::Talks) => Item::lead("TRANSLATE", "A NEW CONVERSATION, BY OPENAI").with_icon(TRANSLATE_ICON),
-            (None, Shelf::News | Shelf::Facts | Shelf::Days) => return None,
+            (None, Shelf::News | Shelf::Facts | Shelf::Days | Shelf::Journal) => return None,
             (Some(at), _) => self.entry_item(self.memos.entries.as_ref()?.get(at)?),
         })
     }
@@ -551,7 +565,7 @@ impl Ui {
         match (selection.checked_sub(first_entry(shelf)).filter(|_| !self.does_recording_show()), shelf) {
             (None, Shelf::Notes) => self.memos.requests.push(Request::Record),
             (None, Shelf::Talks) => self.open_talk(),
-            (None, Shelf::News | Shelf::Facts | Shelf::Days) => {}
+            (None, Shelf::News | Shelf::Facts | Shelf::Days | Shelf::Journal) => {}
             (Some(at), _) => self.open_memo(at),
         }
     }
@@ -613,7 +627,7 @@ impl Ui {
                 Item::action(FORGET, "THE DAY AND ITS RECOLLECTION", DELETE_ICON)
             }
             (PageLine::Delete, Shelf::Days) => Item::action(FORGET, "THE DAY", DELETE_ICON),
-            (PageLine::Delete, Shelf::News) => return None,
+            (PageLine::Delete, Shelf::News | Shelf::Journal) => return None,
         })
     }
 
