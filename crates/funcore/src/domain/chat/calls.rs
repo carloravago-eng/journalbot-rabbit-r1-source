@@ -36,9 +36,11 @@ pub enum Step<'a> {
     Remember(&'a MemoryCall),
     // Answered as it stands, the device acting once the reply is over.
     Answer(&'static str, Act),
+    // The day's journal entry, saved as its file.
+    Journal(&'a str),
 }
 
-// As its call: what is searched for and what is forgotten are told by no log.
+// As its call: what is searched for, what is forgotten and the journal's entry are told by no log.
 impl core::fmt::Debug for Step<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
@@ -49,6 +51,7 @@ impl core::fmt::Debug for Step<'_> {
             Step::Forget(_) => "Forget",
             Step::Remember(_) => "Remember",
             Step::Answer(..) => "Answer",
+            Step::Journal(_) => "Journal",
         })
     }
 }
@@ -68,6 +71,7 @@ pub fn to_step<'a>(call: &'a ToolCall, settings: &Settings) -> Step<'a> {
             Step::Answer(to_change_answer(settings, *setting, *value), Act::Change(*setting, *value))
         }
         ToolCall::Memory(call) => Step::Remember(call),
+        ToolCall::WriteJournal(entry) => Step::Journal(entry),
     }
 }
 
@@ -251,6 +255,9 @@ mod tests {
         );
         assert_eq!(to_step(&ToolCall::EndOnboarding, &settings), Step::EndOnboarding);
         assert_eq!(to_step(&ToolCall::Forget("thread".into()), &settings), Step::Forget("thread"));
+        let journal = ToolCall::WriteJournal("## Day\n\nQuiet day.".into());
+        assert_eq!(to_step(&journal, &settings), Step::Journal("## Day\n\nQuiet day."));
+        assert_eq!(format!("{:?}", to_step(&journal, &settings)), "Journal");
         assert_eq!(
             [format!("{:?}", to_step(&search, &settings)), format!("{:?}", to_step(&draft, &settings))],
             ["Search", "Ask"],

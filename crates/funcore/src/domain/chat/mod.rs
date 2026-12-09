@@ -2,6 +2,7 @@
 
 pub mod calls;
 pub mod instructions;
+pub mod journal;
 pub mod memory;
 pub mod message;
 pub mod onboarding;

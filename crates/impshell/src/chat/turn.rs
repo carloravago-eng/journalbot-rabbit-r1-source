@@ -7,6 +7,7 @@ use r1_funcore::base::text::has_words;
 use r1_funcore::base::time::Moment;
 use r1_funcore::domain::chat::calls::{self, Step};
 use r1_funcore::domain::chat::instructions::{self, Instructions};
+use r1_funcore::domain::chat::journal;
 use r1_funcore::domain::chat::reply::{Reply, Update};
 use r1_funcore::domain::chat::state::{Input, Milestone, Store, Turns, to_kind};
 use r1_funcore::domain::chat::thread::{RobotState, Shown, Thread};
@@ -309,6 +310,7 @@ impl Shared<Robot> {
             }
             Step::Remember(call) => (self.remember(call, instructions), None),
             Step::Answer(answer, act) => (answer.into(), Some(act)),
+            Step::Journal(text) => (self.write_journal(text), None),
         };
         if let Some(act) = act {
             reply.add_act(act);
@@ -342,6 +344,12 @@ impl Shared<Robot> {
             instructions::mark_stale(instructions);
         }
         output
+    }
+
+    fn write_journal(&self, text: &str) -> String {
+        let now = Moment::from_seconds(clock::local());
+        files::write_journal(&self.job.data, &now, text);
+        journal::SAVED.into()
     }
 
     fn mark_onboarded(&self) {

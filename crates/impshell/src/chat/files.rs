@@ -1,6 +1,7 @@
 use crate::log;
 use crate::storage::Data;
 use r1_funcore::base::time::Moment;
+use r1_funcore::domain::chat::journal;
 use r1_funcore::domain::chat::memory::Memory;
 use r1_funcore::domain::chat::recollect;
 use r1_funcore::domain::chat::state::Store;
@@ -10,7 +11,7 @@ use r1_funcore::domain::chat::{CORE_FILE, KNOWLEDGE_FILE, STATE_FILE, THREAD_FIL
 use r1_funcore::domain::paper::names::TEXT_EXTENSION;
 use r1_funcore::domain::paper::sheet;
 use r1_funcore::storage::paths::Listed;
-use r1_funcore::storage::{CHAT, CHAT_DAYS, CHAT_PRIVATE, CHAT_TALK};
+use r1_funcore::storage::{CHAT, CHAT_DAYS, CHAT_JOURNAL, CHAT_PRIVATE, CHAT_TALK};
 use std::io;
 
 pub(super) fn read(data: &Data) -> io::Result<Store> {
@@ -117,4 +118,11 @@ pub(super) fn unsettled_days(data: &Data, today: &str) -> Vec<(String, bool)> {
 
 pub(super) fn write_day(data: &Data, day: &str, moment: &Moment, text: &str) -> io::Result<()> {
     data.put(CHAT_DAYS, &transcript::file_name(day), recollect::to_day_file(moment, text).as_bytes())
+}
+
+// Writes the day's journal entry, replacing an earlier one of the same day; true where it is written.
+pub(super) fn write_journal(data: &Data, now: &Moment, text: &str) -> bool {
+    let name = transcript::file_name(&now.to_compact_date());
+    let result = data.put(CHAT_JOURNAL, &name, journal::to_file(now, text).as_bytes());
+    result.inspect_err(|e| log!("chat: the journal entry is not kept: {e}")).is_ok()
 }

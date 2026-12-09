@@ -16,13 +16,13 @@ use crate::gfx::pen::Pen;
 use crate::ui::kit::mix_colour;
 use alloc::vec::Vec;
 use core::cell::RefCell;
+use dots::Moment;
 use gestures::{
     ACTION, ADMIRE, AHEM, BLINK, BOOPED, CALM, CHEER, DROWSY, FALL_ASLEEP, FILMING, FIRST_LIGHT, FLASH, GLANCE_HOLD_MS,
     GREET, Gesture, HARKING, HUSH, IDLE, LIFTED, MUSING, NOD, PAINTING, PEEK, PEEK_ASIDE, PERK, PLUGGED, POKED, PROUD,
     RAPT, READY, RIPPLE, ROUSED, SATED, SCAN, SEEKING, SHAKE, SLEEPING, SLUMP, SPEAKING, STROKE, THINKING, UNHUSH,
     UNPLUGGED, USUAL, WAKE, WARY, WINK, WORRIED,
 };
-use dots::Moment;
 use parts::{Parts, Z_RISE, Z_SIZE};
 
 // How the robot is drawn: dot-matrix eyes, else a row of bars, else the original robot.

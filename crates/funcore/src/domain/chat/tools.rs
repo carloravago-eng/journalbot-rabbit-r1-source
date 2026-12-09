@@ -16,7 +16,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-const MEMORY_FUNCTIONS: &str = r#"{"type":"function","name":"save_memory","description":"Keep something about the user in your long memory. Call it in the same turn they share something durable or ask you to remember something. core true for facts that stay true and change your defaults: name, age, home, languages, work, the people in their life, hard constraints, standing tastes; core false for the rest worth keeping. When a fact changes or corrects an earlier one, set replaces to distinctive text of the old entry, which then goes; null when nothing is corrected.","strict":true,"parameters":{"type":"object","properties":{"content":{"type":"string","description":"The fact, plainly and on its own."},"core":{"type":"boolean","description":"True for what always holds of the user."},"replaces":{"type":["string","null"],"description":"Text of the entry this one replaces, or null."}},"required":["content","core","replaces"],"additionalProperties":false}},{"type":"function","name":"search_memory","description":"Search your long memory, the words of every earlier day of the conversation and, where you may read them, the user's notes and translations, for what the user refers to and you do not have in front of you. Results come dated, the best first; an empty query gives what you learned last.","strict":true,"parameters":{"type":"object","properties":{"query":{"type":"string","description":"Words to look for."}},"required":["query"],"additionalProperties":false}},{"type":"function","name":"profile","description":"In the first conversation: note what you learned of the user in one of the areas you ask about, or that they would rather not say. Entries are short: a name, an age, a place, or each pick of a list by itself. The answer says what is known, what is still open, and when you know enough.","strict":true,"parameters":{"type":"object","properties":{"area":{"type":"string","enum":["name","age","place","languages","work","interests","movies","games","music","media"]},"entries":{"type":"array","items":{"type":"string"}},"declined":{"type":"boolean","description":"True when they would rather not say."}},"required":["area","entries","declined"],"additionalProperties":false}},{"type":"function","name":"name_robot","description":"Take the name the user gives you, or the one you chose when they asked you to; null when they would rather you had none. Letters, digits, blanks, hyphens and apostrophes the screen can write, {NAME_MAX_CHARS} characters at the most: the answer says whether the name was taken.","strict":true,"parameters":{"type":"object","properties":{"name":{"type":["string","null"]}},"required":["name"],"additionalProperties":false}},{"type":"function","name":"set_tone","description":"Take how the user wants you to sound: one tone or several, a word or two each, or their own words; an empty list when they want none in particular. It colours your replies and your voice from then on.","strict":true,"parameters":{"type":"object","properties":{"tones":{"type":"array","items":{"type":"string"}}},"required":["tones"],"additionalProperties":false}},{"type":"function","name":"end_onboarding","description":"End the first conversation's questions now: the user has had enough of them or wants to talk about something else. Never come back to the questions after it.","strict":true,"parameters":{"type":"object","properties":{},"required":[],"additionalProperties":false}},{"type":"function","name":"forget","description":"Have something forgotten the user wants forgotten: a fact you keep, a day of the conversation, or the thread you are given every turn. It opens that on its screen once your reply is over, and only the user's click there forgets it: say so, and never that it is forgotten. which is text only that fact holds, the day as YYYYMMDD, or thread.","strict":true,"parameters":{"type":"object","properties":{"which":{"type":"string"}},"required":["which"],"additionalProperties":false}}"#;
+const MEMORY_FUNCTIONS: &str = r#"{"type":"function","name":"save_memory","description":"Keep something about the user in your long memory. Call it in the same turn they share something durable or ask you to remember something. core true for facts that stay true and change your defaults: name, age, home, languages, work, the people in their life, hard constraints, standing tastes; core false for the rest worth keeping. When a fact changes or corrects an earlier one, set replaces to distinctive text of the old entry, which then goes; null when nothing is corrected.","strict":true,"parameters":{"type":"object","properties":{"content":{"type":"string","description":"The fact, plainly and on its own."},"core":{"type":"boolean","description":"True for what always holds of the user."},"replaces":{"type":["string","null"],"description":"Text of the entry this one replaces, or null."}},"required":["content","core","replaces"],"additionalProperties":false}},{"type":"function","name":"search_memory","description":"Search your long memory, the words of every earlier day of the conversation and, where you may read them, the user's notes and translations, for what the user refers to and you do not have in front of you. Results come dated, the best first; an empty query gives what you learned last.","strict":true,"parameters":{"type":"object","properties":{"query":{"type":"string","description":"Words to look for."}},"required":["query"],"additionalProperties":false}},{"type":"function","name":"profile","description":"In the first conversation: note what you learned of the user in one of the areas you ask about, or that they would rather not say. Entries are short: a name, an age, a place, or each pick of a list by itself. The answer says what is known, what is still open, and when you know enough.","strict":true,"parameters":{"type":"object","properties":{"area":{"type":"string","enum":["name","age","place","languages","work","interests","movies","games","music","media"]},"entries":{"type":"array","items":{"type":"string"}},"declined":{"type":"boolean","description":"True when they would rather not say."}},"required":["area","entries","declined"],"additionalProperties":false}},{"type":"function","name":"name_robot","description":"Take the name the user gives you, or the one you chose when they asked you to; null when they would rather you had none. Letters, digits, blanks, hyphens and apostrophes the screen can write, {NAME_MAX_CHARS} characters at the most: the answer says whether the name was taken.","strict":true,"parameters":{"type":"object","properties":{"name":{"type":["string","null"]}},"required":["name"],"additionalProperties":false}},{"type":"function","name":"set_tone","description":"Take how the user wants you to sound: one tone or several, a word or two each, or their own words; an empty list when they want none in particular. It colours your replies and your voice from then on.","strict":true,"parameters":{"type":"object","properties":{"tones":{"type":"array","items":{"type":"string"}}},"required":["tones"],"additionalProperties":false}},{"type":"function","name":"end_onboarding","description":"End the first conversation's questions now: the user has had enough of them or wants to talk about something else. Never come back to the questions after it.","strict":true,"parameters":{"type":"object","properties":{},"required":[],"additionalProperties":false}},{"type":"function","name":"forget","description":"Have something forgotten the user wants forgotten: a fact you keep, a day of the conversation, or the thread you are given every turn. It opens that on its screen once your reply is over, and only the user's click there forgets it: say so, and never that it is forgotten. which is text only that fact holds, the day as YYYYMMDD, or thread.","strict":true,"parameters":{"type":"object","properties":{"which":{"type":"string"}},"required":["which"],"additionalProperties":false}},{"type":"function","name":"write_journal","description":"Once a guided journal check-in is done, write the day's entry about the owner in the third person, never I. entry holds, in this order: '## Day' with one to three paragraphs; '## Highlights' with a bullet list; '## Mood' with a word or two; '## To remember' with a bullet list of what to remember, left out when there is none. Saved as the one entry of that day; a second check-in folds what the first held into it, rather than losing it.","strict":true,"parameters":{"type":"object","properties":{"entry":{"type":"string"}},"required":["entry"],"additionalProperties":false}}"#;
 const NAME_MAX_MARK: &str = "{NAME_MAX_CHARS}";
 const READ_DEVICE_HEAD: &str = r#"{"type":"function","name":"read_device","description":"Read what the device holds. "#;
 const READ_NOTES: &str = "notes and translations list the user's audio notes and translated conversations, and with day as YYYYMMDD give that day's in full with their summaries";
@@ -363,6 +363,7 @@ pub enum ToolCall {
     Search(String),
     EndOnboarding,
     Forget(String),
+    WriteJournal(String),
     Read { target: ReadTarget, day: Option<String> },
     Device(Act),
     Change(Setting, Value),
@@ -372,7 +373,7 @@ pub enum ToolCall {
     DraftSignal { conversation: String, text: String },
 }
 
-// What is searched for, a contact's name and a draft's words are told by no log.
+// What is searched for, a contact's name, a draft's words and a journal's entry are told by no log.
 impl core::fmt::Debug for ToolCall {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
@@ -380,6 +381,7 @@ impl core::fmt::Debug for ToolCall {
             ToolCall::Search(_) => "Search",
             ToolCall::EndOnboarding => "EndOnboarding",
             ToolCall::Forget(_) => "Forget",
+            ToolCall::WriteJournal(_) => "WriteJournal",
             ToolCall::Read { .. } => "Read",
             ToolCall::Device(_) => "Device",
             ToolCall::Change(..) => "Change",
@@ -411,6 +413,7 @@ impl ToolCall {
             ToolCall::Device(_) | ToolCall::Change(..) | ToolCall::Bell(_) => Some(Tool::Device),
             ToolCall::ReadSignal(_) | ToolCall::DraftSignal { .. } => Some(Tool::Signal),
             ToolCall::Memory(_) | ToolCall::Search(_) | ToolCall::EndOnboarding | ToolCall::Forget(_) => None,
+            ToolCall::WriteJournal(_) => None,
         }
     }
 }
@@ -463,6 +466,7 @@ pub fn parse_tool_call(name: &str, arguments: &str, tools: Tools) -> Option<Tool
         "set_tone" => ToolCall::Memory(MemoryCall::Tone(list_field(arguments, "tones"))),
         "end_onboarding" => ToolCall::EndOnboarding,
         "forget" => ToolCall::Forget(nonblank_field(arguments, "which")?.trim().into()),
+        "write_journal" => ToolCall::WriteJournal(nonblank_field(arguments, "entry")?),
         "read_device" => ToolCall::Read {
             target: parse_read_target(text_at(arguments, &["what"])?)?,
             day: nonblank_field(arguments, "day"),
@@ -503,6 +507,7 @@ mod tests {
             ("set_tone", r#"{"tones":[]}"#),
             ("end_onboarding", "{}"),
             ("forget", r#"{"which":"thread"}"#),
+            ("write_journal", r#"{"entry":"Quiet day."}"#),
             ("read_device", r#"{"what":"notes","day":null}"#),
             ("use_device", r#"{"action":"go_home","value":null}"#),
             ("change_setting", r#"{"setting":"tool_web","value":"off"}"#),
@@ -604,7 +609,16 @@ mod tests {
 
     #[test]
     fn signal_function_order() {
-        let memory = ["save_memory", "search_memory", "profile", "name_robot", "set_tone", "end_onboarding", "forget"];
+        let memory = [
+            "save_memory",
+            "search_memory",
+            "profile",
+            "name_robot",
+            "set_tone",
+            "end_onboarding",
+            "forget",
+            "write_journal",
+        ];
         let device =
             ["read_device", "use_device", "change_setting", "set_reminder", "cancel_reminder", "change_rundowns"];
         assert_eq!(names_of(Tools::default()), [&memory[..], &device].concat(), "Signal is off in a new device");
@@ -726,6 +740,17 @@ mod tests {
             "chat: the conversation has the device do Rundowns(Words)"
         );
         assert_eq!(parse_tool_call("change_setting", r#"{"setting":"lock_on_wake","value":"on"}"#, tools), None);
+        assert_eq!(
+            parse_tool_call("write_journal", r#"{"entry":" ## Day\n\nQuiet day. "}"#, tools),
+            Some(ToolCall::WriteJournal(" ## Day\n\nQuiet day. ".into())),
+            "trimmed only once the file is written"
+        );
+        assert_eq!(parse_tool_call("write_journal", r#"{"entry":" "}"#, tools), None);
+        assert_eq!(
+            alloc::format!("{:?}", ToolCall::WriteJournal("## Day\n\nQuiet day.".into())),
+            "WriteJournal",
+            "the entry is told by no log"
+        );
     }
 
     #[test]
@@ -799,5 +824,6 @@ mod tests {
         assert!(!ToolCall::Change(Setting::Limit, Value::Step(None)).needs_answer());
         assert!(ToolCall::ReadSignal(None).needs_answer());
         assert!(ToolCall::DraftSignal { conversation: "Anna".into(), text: "Hi".into() }.needs_answer());
+        assert!(!ToolCall::WriteJournal("## Day\n\nx".into()).needs_answer(), "the model already said its piece");
     }
 }

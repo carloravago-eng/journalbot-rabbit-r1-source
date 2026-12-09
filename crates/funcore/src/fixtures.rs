@@ -3,6 +3,7 @@ extern crate std;
 use crate::base::time::Moment;
 use crate::domain::bell::{self, Bell};
 use crate::domain::chat::InputKind;
+use crate::domain::chat::journal;
 use crate::domain::chat::memory::Memory;
 use crate::domain::chat::recollect::to_day_file;
 use crate::domain::chat::thread::{RobotState, Thread};
@@ -173,6 +174,15 @@ fn journal_round_trip() {
 }
 
 #[test]
+fn journal_entry_round_trip() {
+    let file = text("chat/journal_entry.md");
+    let entry =
+        "## Day\n\nQuiet day, a little rain.\n\n## Highlights\n\n- Walked by the river.\n\n## Mood\n\nContent.\n";
+    assert_eq!(journal::to_file(&Moment::from_seconds(NOW), entry), file);
+    assert_eq!(sheet::body(&file), entry.trim());
+}
+
+#[test]
 fn notes_round_trip() {
     let speech = "One sentence said aloud. Another one said after it.";
     let words = text("notes/words.md");
@@ -285,7 +295,7 @@ fn file_paths_stable() {
     use crate::domain::{chat, flash, magic, news, router, settings};
     use crate::hw::power::usage;
     use crate::net::wireguard;
-    use crate::storage::{CHAT, CHAT_DAYS, CHAT_PRIVATE, CHAT_TALK, INTERFACE};
+    use crate::storage::{CHAT, CHAT_DAYS, CHAT_JOURNAL, CHAT_PRIVATE, CHAT_TALK, INTERFACE};
     use crate::wifi::{self, known, places, station};
     let files = [
         (cell::DIRECTORY, cell::sim::FILE, ".r1metal/cell/sim"),
@@ -326,6 +336,7 @@ fn file_paths_stable() {
         (CHAT, chat::KNOWLEDGE_FILE, "chat/knowledge.md"),
         (CHAT_TALK, &transcript::file_name("20261016"), "chat/talk/20261016.md"),
         (CHAT_DAYS, &transcript::file_name("20261016"), "chat/days/20261016.md"),
+        (CHAT_JOURNAL, &transcript::file_name("20261016"), "chat/journal/20261016.md"),
     ];
     for (directory, file, path) in files {
         assert_eq!(std::format!("{directory}/{file}"), path, "as docs/firmware/storage.md lists it");
