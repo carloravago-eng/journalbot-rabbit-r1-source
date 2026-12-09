@@ -2,6 +2,7 @@
 //! speaks or wakes the dots show that instead of the face.
 
 use super::Piece;
+use super::jelly::Blob;
 use super::look::Look;
 use crate::base::math::{sine_cosine, sqrt};
 use crate::gfx::icon::Point;
@@ -33,16 +34,8 @@ const RIPPLE_LEAD: f32 = 3.0;
 // What the dots show in place of the face or around it, in dots and seconds.
 const MIDDLE: (f32, f32) = (7.0, 5.0);
 const SQUASH: f32 = 1.3;
-const CORE: f32 = 1.2;
-const CORE_SWELL: f32 = 2.2;
 const HALO: f32 = 0.8;
 const HALO_SHARE: f32 = 0.4;
-const WAVE_END: f32 = 8.0;
-const WAVE_HEIGHT: f32 = 3.2;
-const WAVE_NUMBER: f32 = 0.95;
-const WAVE_SPEED: f32 = 9.0;
-const WAVE_THICKNESS: f32 = 0.9;
-const WAVE_FAINT: f32 = 0.35;
 const COLUMN_PACE: f32 = 1.1;
 const COLUMN_STEP: f32 = 0.41;
 const COLUMN_FALL: f32 = 9.0;
@@ -79,7 +72,8 @@ pub(super) enum Moment {
     Waking(f32),
     Listening(f32),
     Thinking(f32),
-    Speaking(f32),
+    // The jelly blob's shape, which its own springs move.
+    Speaking(Blob),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,7 +90,7 @@ fn sine(radians: f32) -> f32 {
 }
 
 // How loud the voice seems at a moment: a rhythm of its own, since the robot hears no level.
-fn loudness(seconds: f32) -> f32 {
+pub(super) fn loudness(seconds: f32) -> f32 {
     (0.55 + 0.45 * sine(9.0 * seconds) * sine(3.7 * seconds) + 0.2 * sine(17.0 * seconds)).abs().min(1.0)
 }
 
@@ -162,25 +156,6 @@ fn is_swept(travel: f32, (column, row): (f32, f32)) -> bool {
     (column + RIPPLE_SLANT * row - (travel - RIPPLE_LEAD)).abs() < RIPPLE_REACH
 }
 
-// Speaking: a bloom that swells with the voice in the middle and a wave running out of it both ways.
-fn voice_at(seconds: f32, (column, row): (f32, f32)) -> Dot {
-    let level = loudness(seconds);
-    let dx = column - MIDDLE.0;
-    let (distance, core) = (reach((column, row)), CORE + CORE_SWELL * level);
-    if distance <= core {
-        return Dot::Voice;
-    }
-    let mut share: f32 = if distance <= core + HALO { HALO_SHARE } else { 0.0 };
-    if dx.abs() > core {
-        let fade = (1.0 - (dx.abs() - core) / (WAVE_END - core)).max(0.0);
-        let phase = WAVE_NUMBER * dx - dx.signum() * WAVE_SPEED * seconds;
-        let line = MIDDLE.1 + WAVE_HEIGHT * level * fade * sine(phase);
-        let near = (1.0 - (row - line).abs() / WAVE_THICKNESS).max(0.0);
-        share = share.max(near * (WAVE_FAINT + (1.0 - WAVE_FAINT) * fade));
-    }
-    by_share(share)
-}
-
 // Listening: columns rise and fall about the middle row, tallest in the middle.
 fn level_at(seconds: f32, (column, row): (f32, f32)) -> Dot {
     let (dx, dy) = ((column - MIDDLE.0).abs(), (row - MIDDLE.1).abs());
@@ -205,7 +180,7 @@ fn wake_at(seconds: f32, at: (f32, f32)) -> Dot {
 fn dot_at(look: &Look, moment: Option<Moment>, column: usize, row: usize) -> Dot {
     let at = (column as f32, row as f32);
     match moment {
-        Some(Moment::Speaking(seconds)) => voice_at(seconds, at),
+        Some(Moment::Speaking(blob)) => by_share(blob.share_at(at)),
         Some(Moment::Listening(seconds)) => level_at(seconds, at),
         Some(Moment::Waking(seconds)) => wake_at(seconds, at),
         // Thinking: the eyes look up and about while a sweep runs over the grid.
@@ -267,6 +242,7 @@ pub(super) fn outlines(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::robot::jelly::Jelly;
 
     fn count(look: &Look, moment: Option<Moment>, dot: Dot) -> usize {
         let mut total = 0;
@@ -288,7 +264,7 @@ mod tests {
     #[test]
     fn voice_hides_face() {
         for seconds in [0.0, 0.4, 1.3, 7.9] {
-            for moment in [Moment::Speaking(seconds), Moment::Listening(seconds)] {
+            for moment in [Moment::Speaking(Jelly::new().blob()), Moment::Listening(seconds)] {
                 assert_eq!(count(&Look::REST, Some(moment), Dot::Eye), 0, "no eyes in {moment:?}");
                 assert!(count(&Look::REST, Some(moment), Dot::Voice) > 0, "the voice lights dots in {moment:?}");
             }

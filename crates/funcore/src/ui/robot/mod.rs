@@ -1,6 +1,7 @@
 mod bars;
 mod dots;
 mod gestures;
+mod jelly;
 mod look;
 mod parts;
 
@@ -23,6 +24,7 @@ use gestures::{
     RAPT, READY, RIPPLE, ROUSED, SATED, SCAN, SEEKING, SHAKE, SLEEPING, SLUMP, SPEAKING, STROKE, THINKING, UNHUSH,
     UNPLUGGED, USUAL, WAKE, WARY, WINK, WORRIED,
 };
+use jelly::Jelly;
 use parts::{Parts, Z_RISE, Z_SIZE};
 
 // How the robot is drawn: dot-matrix eyes, else a row of bars, else the original robot.
@@ -288,6 +290,7 @@ pub struct Robot {
     quiet_ns: u64,
     glow: f32,
     activity_ns: Option<u64>,
+    jelly: Jelly,
     wake_ns: Option<u64>,
     moment: Option<Moment>,
     points: RefCell<Vec<Point>>,
@@ -327,6 +330,7 @@ impl Robot {
             quiet_ns: 0,
             glow: 0.0,
             activity_ns: None,
+            jelly: Jelly::new(),
             wake_ns: None,
             moment: None,
             points,
@@ -645,17 +649,23 @@ impl Robot {
         if let Some(start_ns) = self.wake_ns {
             return Some(Moment::Waking(since(start_ns)));
         }
-        let moment: fn(f32) -> Moment = match self.activity {
-            Activity::Listening => Moment::Listening,
-            Activity::Thinking => Moment::Thinking,
-            Activity::Speaking => Moment::Speaking,
+        let is_new = self.activity_ns.is_none();
+        let seconds = since(*self.activity_ns.get_or_insert(now_ns));
+        Some(match self.activity {
+            Activity::Listening => Moment::Listening(seconds),
+            Activity::Thinking => Moment::Thinking(seconds),
+            Activity::Speaking => {
+                if is_new {
+                    self.jelly = Jelly::new();
+                }
+                self.jelly.advance(seconds);
+                Moment::Speaking(self.jelly.blob())
+            }
             _ => {
                 self.activity_ns = None;
                 return None;
             }
-        };
-        let start_ns = *self.activity_ns.get_or_insert(now_ns);
-        Some(moment(since(start_ns)))
+        })
     }
 
     fn start_from(&mut self, look: Look, gesture: &'static Gesture, now_ns: u64) {
