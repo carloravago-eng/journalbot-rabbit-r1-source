@@ -1,4 +1,4 @@
-use super::{HomeSeat, HomeStyle, HomeWords, Layout, Look, Motion};
+use super::{FOCUS, HomeSeat, HomeStyle, HomeWords, Layout, Look, Motion};
 use crate::base::math::round;
 use crate::gfx::Rect;
 use crate::gfx::measures::PHI;
@@ -32,7 +32,12 @@ pub(super) const LOOK: Look = Look {
     bar: BarStyle { text: BarText::Plain, has_figure: true, has_selection: false, has_pager: false },
     is_one_size: false,
     has_status: false,
-    room: RoomStyle { talk: TalkStyle::Log, is_at_foot: false, has_disc: false, has_head: false },
+    room: RoomStyle {
+        talk: if FOCUS { TalkStyle::Focus } else { TalkStyle::Log },
+        is_at_foot: false,
+        has_disc: false,
+        has_head: FOCUS,
+    },
     keys: KeysStyle { is_carded: false },
     caret: CaretStyle::Underline,
     roll: RollStyle { form: RollForm::Cells, is_cut: false },

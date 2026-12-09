@@ -654,6 +654,7 @@ impl Robot {
         Some(match self.activity {
             Activity::Listening => Moment::Listening(seconds),
             Activity::Thinking => Moment::Thinking(seconds),
+            Activity::Searching => Moment::Searching(seconds),
             Activity::Speaking => {
                 if is_new {
                     self.jelly = Jelly::new();

@@ -144,6 +144,14 @@ impl Ui {
         let Some(room) = self.shown_room() else {
             return;
         };
+        // In focus, past either end of the exchange that shows the wheel steps to the next one that way.
+        if room == TextRoomId::Chat {
+            let at = self.chat.room.at;
+            let is_end = if detents > 0 { at >= self.chat_max_scroll() } else { at <= 0 };
+            if is_end && self.step_chat_exchange(detents.signum()) {
+                return;
+            }
+        }
         let line_step = self.read_step();
         let swing = detents.signum() as f32 * SCROLLING.launch_speed(self.ruler.gap as f32);
         let (max_scroll, step, way) = match room {

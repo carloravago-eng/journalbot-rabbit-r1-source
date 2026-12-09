@@ -1,5 +1,5 @@
 use super::stage::LOOK as STAGE;
-use super::{HomeSeat, HomeStyle, HomeWords, Layout, Look, Motion};
+use super::{FOCUS, HomeSeat, HomeStyle, HomeWords, Layout, Look, Motion};
 use crate::gfx::Rect;
 use crate::gfx::key::Ids;
 use crate::ui::bar::{BarStyle, BarText};
@@ -45,7 +45,11 @@ impl Layout for TerminalLayout {
             bar: BarStyle { text: BarText::Trail, has_figure: false, has_selection: false, has_pager: true },
             is_one_size: true,
             has_status: true,
-            room: RoomStyle { talk: TalkStyle::Named, is_at_foot: true, ..STAGE.room },
+            room: RoomStyle {
+                talk: if FOCUS { TalkStyle::Focus } else { TalkStyle::Named },
+                is_at_foot: true,
+                ..STAGE.room
+            },
             caret: CaretStyle::Block,
             roll: RollStyle { form: RollForm::Captioned, is_cut: true },
             motion: Motion::Print,

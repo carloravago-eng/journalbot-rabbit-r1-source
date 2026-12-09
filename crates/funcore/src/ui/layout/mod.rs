@@ -18,6 +18,9 @@ use super::textroom::RoomStyle;
 use crate::gfx::key::Ids;
 use crate::gfx::theme::Theme;
 
+// Every theme lays the robot's conversation out in focus, the robot large at its foot; false gives each its own.
+const FOCUS: bool = true;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Motion {
     Slide,

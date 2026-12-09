@@ -4,9 +4,10 @@
 use super::Piece;
 use super::jelly::Blob;
 use super::look::Look;
-use crate::base::math::{sine_cosine, sqrt};
+use crate::base::math::{atan2_turns, floor, sine_cosine, sqrt};
 use crate::gfx::icon::Point;
 use alloc::vec::Vec;
+use core::f32::consts::FRAC_PI_2;
 use core::f64::consts::TAU;
 
 const COLUMNS: usize = 15;
@@ -40,11 +41,21 @@ const COLUMN_PACE: f32 = 1.1;
 const COLUMN_STEP: f32 = 0.41;
 const COLUMN_FALL: f32 = 9.0;
 const COLUMN_HEIGHT: f32 = 5.0;
-const GLANCE: f32 = 0.8;
-const GLANCE_SPEED: f32 = 1.3;
-const LOOK_UP: f32 = -1.07;
-const THINKING_OPEN: f32 = 0.75;
-const SCAN_SPEED: f32 = 7.0;
+// Thinking: each eye a ring, its reach in dots, squashed to look round, with a gap that turns this many turns a
+// second, the two eyes opposite ways; the gap and the half-lit stretch after it, in turns.
+const RING: (f32, f32) = (1.1, 2.1);
+const RING_SQUASH: f32 = 0.8;
+const SPIN: f32 = 0.64;
+const GAP: f32 = 0.175;
+const GAP_FADE: f32 = 0.29;
+// Searching: a comet circling the eyes, which follow it, in dots, turns a second and dots between its tail's dots.
+const ORBIT: (f32, f32) = (5.8, 4.0);
+const ORBIT_SPEED: f32 = 3.2;
+const ORBIT_GAZE: (f32, f32) = (0.53, 0.37);
+const TAIL: usize = 6;
+const TAIL_STEP: f32 = 0.22;
+const TAIL_HEAD: usize = 2;
+const COMET_REACH: f32 = 0.65;
 const WAKE_SPEED: f32 = 7.0;
 const WAKE_FRONT: f32 = 0.5;
 const WAKE_TAIL: f32 = 1.2;
@@ -72,6 +83,7 @@ pub(super) enum Moment {
     Waking(f32),
     Listening(f32),
     Thinking(f32),
+    Searching(f32),
     // The jelly blob's shape, which its own springs move.
     Speaking(Blob),
 }
@@ -81,6 +93,9 @@ enum Dot {
     Eye,
     Mouth,
     Voice,
+    // The searching comet's head and its tail, which run past the soft edge whole.
+    Comet,
+    Tail,
     Rippled,
     Faint,
 }
@@ -170,6 +185,40 @@ fn level_at(seconds: f32, (column, row): (f32, f32)) -> Dot {
     by_share(share)
 }
 
+// Thinking: the eyes as two rings whose gaps turn, like two small spinners.
+fn spinner_at(seconds: f32, (column, row): (f32, f32)) -> Dot {
+    for (number, (x, y)) in EYES.iter().enumerate() {
+        let (dx, dy) = (column - x, (row - y) * RING_SQUASH);
+        if !(RING.0..RING.1).contains(&sqrt(dx * dx + dy * dy)) {
+            continue;
+        }
+        let way = if number == 0 { 1.0 } else { -1.0 };
+        let turn = atan2_turns(f64::from(dx), f64::from(dy)) as f32 - way * SPIN * seconds;
+        let turn = turn - floor(turn);
+        return if turn < GAP {
+            Dot::Faint
+        } else if turn < GAP_FADE {
+            Dot::Rippled
+        } else {
+            Dot::Eye
+        };
+    }
+    Dot::Faint
+}
+
+// Searching: the comet, `turn` radians round its orbit, with its tail behind it.
+fn comet_at(turn: f32, (column, row): (f32, f32)) -> Dot {
+    for step in 0..TAIL {
+        let angle = turn - step as f32 * TAIL_STEP;
+        let (x, y) = (MIDDLE.0 + ORBIT.0 * sine(angle + FRAC_PI_2), MIDDLE.1 + ORBIT.1 * sine(angle));
+        let (dx, dy) = (column - x, row - y);
+        if dx * dx + dy * dy < COMET_REACH * COMET_REACH {
+            return if step < TAIL_HEAD { Dot::Comet } else { Dot::Tail };
+        }
+    }
+    Dot::Faint
+}
+
 // Waking: a ring of light runs out from the middle.
 fn wake_at(seconds: f32, at: (f32, f32)) -> Dot {
     let (distance, front) = (reach(at), WAKE_SPEED * seconds);
@@ -183,15 +232,16 @@ fn dot_at(look: &Look, moment: Option<Moment>, column: usize, row: usize) -> Dot
         Some(Moment::Speaking(blob)) => by_share(blob.share_at(at)),
         Some(Moment::Listening(seconds)) => level_at(seconds, at),
         Some(Moment::Waking(seconds)) => wake_at(seconds, at),
-        // Thinking: the eyes look up and about while a sweep runs over the grid.
-        Some(Moment::Thinking(seconds)) => {
-            let thinking = look.gaze(GLANCE * sine(GLANCE_SPEED * seconds), LOOK_UP).eyes(THINKING_OPEN, THINKING_OPEN);
-            let is_swept = is_swept((SCAN_SPEED * seconds) % (COLUMNS as f32 + 2.0 * RIPPLE_LEAD), at);
-            match face_at(&thinking, (column, row)) {
-                Dot::Faint if is_swept => Dot::Rippled,
+        // Searching: the eyes follow the comet round them.
+        Some(Moment::Searching(seconds)) => {
+            let turn = ORBIT_SPEED * seconds;
+            let gaze = (ORBIT_GAZE.0 * sine(turn + FRAC_PI_2), ORBIT_GAZE.1 * sine(turn));
+            match face_at(&look.gaze(gaze.0, gaze.1).stretch(0.0), (column, row)) {
+                Dot::Faint => comet_at(turn, at),
                 dot => dot,
             }
         }
+        Some(Moment::Thinking(seconds)) => spinner_at(seconds, at),
         None => face_at(look, (column, row)),
     }
 }
@@ -229,6 +279,8 @@ pub(super) fn outlines(
             let (piece, share) = match dot_at(look, moment, column, row) {
                 Dot::Eye => (Piece::Tip, LIT),
                 Dot::Faint => (Piece::Grid, FAINT),
+                Dot::Comet => (Piece::Body, LIT),
+                Dot::Tail => (Piece::Body, RIPPLED),
                 _ if edge <= EDGE_GONE => (Piece::Grid, FAINT),
                 Dot::Mouth | Dot::Voice => (Piece::Body, LIT * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
                 Dot::Rippled => (Piece::Body, RIPPLED * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
@@ -273,13 +325,22 @@ mod tests {
     }
 
     #[test]
-    fn thinking_looks_up() {
-        let thinking = count(&Look::REST, Some(Moment::Thinking(0.0)), Dot::Eye);
-        assert!(thinking > 0, "the eyes stay while thinking");
-        let top = |moment| {
-            (0..ROWS).find(|&row| (0..COLUMNS).any(|column| dot_at(&Look::REST, moment, column, row) == Dot::Eye))
-        };
-        assert!(top(Some(Moment::Thinking(0.0))) < top(None), "and look up");
+    fn thinking_spins() {
+        let spinner = |seconds| Some(Moment::Thinking(seconds));
+        assert!(count(&Look::REST, spinner(0.0), Dot::Eye) > 0, "the rings show while thinking");
+        let dot = |seconds, column, row| dot_at(&Look::REST, spinner(seconds), column, row);
+        let has_turned = (0..ROWS).any(|row| (0..COLUMNS).any(|column| dot(0.0, column, row) != dot(0.3, column, row)));
+        assert!(has_turned, "and their gaps turn");
+    }
+
+    #[test]
+    fn searching_circles_the_eyes() {
+        for seconds in [0.0, 0.3, 1.1] {
+            let moment = Some(Moment::Searching(seconds));
+            assert!(count(&Look::REST, moment, Dot::Eye) > 0, "the eyes stay while searching");
+            assert!(count(&Look::REST, moment, Dot::Comet) > 0, "and the comet shows at {seconds} s");
+        }
+        assert_eq!(count(&Look::REST.stretch(1.0), Some(Moment::Searching(0.0)), Dot::Mouth), 0, "with no mouth");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use super::stage::LOOK as STAGE;
-use super::{HomeSeat, HomeStyle, Layout, Look, Motion};
+use super::{FOCUS, HomeSeat, HomeStyle, Layout, Look, Motion};
 use crate::gfx::Rect;
 use crate::gfx::key::Ids;
 use crate::ui::bar::{BarStyle, BarText};
@@ -29,7 +29,7 @@ impl Layout for DeckLayout {
                 forms: Forms { figure: Form::FigureTile, action: Form::ActionTile, entry: Form::EntryCard, plain: ROW },
                 ..STAGE.list
             },
-            room: RoomStyle { talk: TalkStyle::Cards, ..STAGE.room },
+            room: RoomStyle { talk: if FOCUS { TalkStyle::Focus } else { TalkStyle::Cards }, ..STAGE.room },
             keys: KeysStyle { is_carded: true },
             motion: Motion::Deal,
             bar: BarStyle { text: BarText::Plain, has_figure: true, has_selection: true, has_pager: false },

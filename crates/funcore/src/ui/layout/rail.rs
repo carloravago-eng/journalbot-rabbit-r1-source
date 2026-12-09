@@ -8,6 +8,7 @@ use crate::ui::grid::Grid;
 use crate::ui::item::{Form, RowStyle};
 use crate::ui::list::{Forms, ListStyle};
 use crate::ui::ruler::Ruler;
+use crate::ui::textroom::RoomStyle;
 
 pub(super) struct RailLayout;
 
@@ -23,6 +24,8 @@ impl Layout for RailLayout {
             },
             corner: CornerStyle::Rail,
             home: HomeStyle { has_stages: false, seat: HomeSeat::Bar, ..STAGE.home },
+            // The robot stays in the bar, the rail standing where it would sit in the conversation.
+            room: RoomStyle { has_head: false, ..STAGE.room },
             has_rail: true,
             ..STAGE
         }

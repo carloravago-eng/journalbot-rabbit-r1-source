@@ -1,5 +1,5 @@
 use super::stage::LOOK as STAGE;
-use super::{HomeSeat, HomeStyle, Layout, Look, Motion};
+use super::{FOCUS, HomeSeat, HomeStyle, Layout, Look, Motion};
 use crate::ui::bar::{BarStyle, BarText};
 use crate::ui::gauge::{ClockPlace, Gauge, GaugePlace};
 use crate::ui::item::{Form, RowStyle};
@@ -23,7 +23,11 @@ impl Layout for DialLayout {
                 forms: Forms { figure: ROW, action: ROW, entry: ROW, plain: ROW },
                 ..STAGE.list
             },
-            room: RoomStyle { talk: TalkStyle::Sides, has_disc: true, ..STAGE.room },
+            room: RoomStyle {
+                talk: if FOCUS { TalkStyle::Focus } else { TalkStyle::Sides },
+                has_disc: !FOCUS,
+                ..STAGE.room
+            },
             roll: RollStyle { form: RollForm::Drum, ..STAGE.roll },
             motion: Motion::Roll,
             bar: BarStyle { text: BarText::Plain, has_figure: false, has_selection: false, has_pager: false },

@@ -1,11 +1,13 @@
 use super::paint_row;
+use crate::base::pixel::Color;
 use crate::domain::paper::dates::to_edition_name;
 use crate::domain::paper::rows::{self, Kind, Row};
 use crate::domain::signal::pictures::Photo;
 use crate::gfx::font::Font;
 use crate::gfx::glyph;
+use crate::gfx::pen::Pen;
 use crate::gfx::{Lettering, Rect, Surface};
-use crate::ui::kit::{Kit, draw_card};
+use crate::ui::kit::{Kit, draw_card, mix_colour};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -22,6 +24,8 @@ pub(in crate::ui) enum TalkStyle {
     Sides,
     Cards,
     Named,
+    // Each line centred, the robot's words in the large writing and the user's small over them.
+    Focus,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -72,7 +76,7 @@ impl TalkForm<'_> {
     pub(in crate::ui) fn cells(&self, kind: LineKind, speaker: &str) -> (usize, usize) {
         let ruler = self.kit.ruler;
         let room = match self.style {
-            TalkStyle::Log | TalkStyle::Sides => ruler.under_bar().w,
+            TalkStyle::Log | TalkStyle::Sides | TalkStyle::Focus => ruler.under_bar().w,
             TalkStyle::Cards => self.card().1 - 2 * self.card().0,
             TalkStyle::Named => ruler.under_bar().w - self.speaker_width(kind, speaker),
         };
@@ -84,7 +88,7 @@ impl TalkForm<'_> {
         row.kind.height(self.kit.ruler.small(), self.kit.ruler.large())
     }
 
-    fn line_height(&self, line: &Line) -> i32 {
+    pub(in crate::ui) fn line_height(&self, line: &Line) -> i32 {
         line.picture.as_ref().map_or_else(|| self.row_height(&line.row), |(_, height)| *height)
     }
 
@@ -198,7 +202,9 @@ impl TalkForm<'_> {
             }
             let row_width = self.row_width(&line.row);
             let left = match (style, line.kind) {
-                (TalkStyle::Sides | TalkStyle::Cards, LineKind::Day) => room.x + (room.w - row_width) / 2,
+                (TalkStyle::Focus, _) | (TalkStyle::Sides | TalkStyle::Cards, LineKind::Day) => {
+                    room.x + (room.w - row_width) / 2
+                }
                 (TalkStyle::Sides, LineKind::You | LineKind::Note) => room.right() - row_width,
                 (TalkStyle::Cards, LineKind::You | LineKind::Note) => room.right() - row_width - pad,
                 (TalkStyle::Cards, LineKind::Robot | LineKind::Aside) => room.x + pad,
@@ -220,11 +226,47 @@ impl TalkForm<'_> {
                     LineKind::Day => roles.text_dim,
                     LineKind::You if style == TalkStyle::Cards => roles.content,
                     LineKind::You | LineKind::Aside | LineKind::Note | LineKind::Cursor => roles.content_dim,
+                    // In the large writing the robot's words keep the content colour, but for what they stress.
+                    LineKind::Robot if style == TalkStyle::Focus && !(span.is_strong || span.is_stressed) => {
+                        roles.content
+                    }
                     LineKind::Robot if line.row.is_marked(span) => roles.mark,
                     LineKind::Robot | LineKind::Meter | LineKind::Picture => roles.content,
                 });
             }
         }
+    }
+
+    // The colour a line of words is written in, as `paint` writes it in focus.
+    fn focus_colour(&self, line: &Line) -> Color {
+        let roles = self.kit.roles;
+        match line.kind {
+            LineKind::Day => roles.text_dim,
+            LineKind::Robot if line.row.spans.iter().any(|span| span.is_strong || span.is_stressed) => roles.mark,
+            LineKind::Robot | LineKind::Meter | LineKind::Picture => roles.content,
+            LineKind::You | LineKind::Aside | LineKind::Note | LineKind::Cursor => roles.content_dim,
+        }
+    }
+
+    // Writes a centred line of words again where it stands, `share` of the way from the ground to its colour, so that
+    // a room's words fade out toward its edges as a dial's lines do.
+    pub(in crate::ui) fn draw_faded(&self, pen: &mut Pen<'_, '_>, line: &Line, (room, y): (Rect, i32), share: f32) {
+        let (ruler, ground) = (self.kit.ruler, self.kit.roles.background);
+        if let Some(area) = Rect::new(room.x, y, room.w, self.line_height(line)).clip(room) {
+            pen.fill(area, ground);
+        }
+        let font = match line.row.kind {
+            Kind::Text => &ruler.body,
+            Kind::Heading(_) => &ruler.heading,
+            Kind::Rule | Kind::Gap => return,
+        };
+        if line.picture.is_some() || line.kind == LineKind::Meter {
+            return;
+        }
+        let text: String = line.row.spans.iter().map(|span| span.text.as_str()).collect();
+        let left = room.x + (room.w - self.row_width(&line.row)) / 2 + line.row.indent as i32 * font.width as i32;
+        let colour = mix_colour(ground, self.focus_colour(line), share);
+        pen.text(Some(room), font, (left, y), &text, colour, 1);
     }
 
     fn paint_cards(&self, surface: &mut Surface<'_>, lines: &[Line], room: Rect, top: i32) {

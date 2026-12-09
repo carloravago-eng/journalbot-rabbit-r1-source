@@ -17,6 +17,11 @@ use crate::ui::textroom::{
     Plate, TextRoom, TextRows, draw_disc, draw_scroll_mark, max_scroll, paint_artwork_over, paint_rows,
 };
 
+// The share of its home size the robot keeps at the conversation's foot.
+const FOOT_SHARE: f32 = 0.5;
+// How many lines of the large writing deep the words fade toward the room's edges in focus.
+const FADE_LINES: i32 = 2;
+
 // A room of text, by the screen it fills.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(in crate::ui) enum TextRoomId {
@@ -73,6 +78,11 @@ impl Ui {
         self.look().room.has_head
     }
 
+    // In focus the robot stands large at the conversation's foot, under the words, the bar over them.
+    fn is_head_at_foot(&self) -> bool {
+        self.look().room.talk == TalkStyle::Focus
+    }
+
     pub(in crate::ui) fn reflow_speakers(&mut self) {
         if self.does_name_speakers() {
             self.lay_chat();
@@ -101,6 +111,9 @@ impl Ui {
         let foot = match (is_muted, self.talk_disc()) {
             (true, _) => self.chat_band_top(),
             (false, Some(disc)) => disc.y - self.ruler.gap,
+            (false, None) if self.is_chat_robot_large() && self.is_head_at_foot() => {
+                round(self.chat_seat().y) - self.ruler.gap
+            }
             (false, None) if self.is_chat_robot_large() => self.chat_foot_top() - self.ruler.gap,
             (false, None) => room.bottom(),
         };
@@ -113,11 +126,17 @@ impl Ui {
 
     pub(in crate::ui) fn chat_seat(&self) -> Seat {
         let seat = self.seat_in_square((self.ruler.width - self.ruler.home_side()) / 2, 0);
+        if self.is_head_at_foot() {
+            let (width, height) = (seat.width * FOOT_SHARE, seat.height * FOOT_SHARE);
+            let x = (self.ruler.width as f32 - width) / 2.0;
+            let y = (self.ruler.height - self.ruler.gap) as f32 - height;
+            return Seat { x, y, width, height, ..seat };
+        }
         Seat { x: (self.ruler.width as f32 - seat.width) / 2.0, y: 2.0 * self.ruler.gap as f32, ..seat }
     }
 
     fn chat_top(&self) -> i32 {
-        if !self.has_robot_head() {
+        if !self.has_robot_head() || self.is_head_at_foot() {
             return self.ruler.bar();
         }
         let seat = self.chat_seat();
@@ -577,6 +596,29 @@ impl Ui {
         }
     }
 
+    // In focus the words dim toward the room's top and foot where more of them stands beyond that edge, as a dial's
+    // lines dim away from its band.
+    fn fade_chat_edges(&self, pen: &mut Pen<'_, '_>, room: Rect) {
+        let (talk, lines, offset) = (self.talk_form(), &self.chat.lines, self.chat_offset());
+        let place = |line: &Line| self.ruler.bar() + line.top - offset;
+        let is_more_over = lines.first().is_some_and(|line| place(line) < room.y);
+        let is_more_under = lines.last().is_some_and(|line| place(line) + talk.line_height(line) > room.bottom());
+        let zone = FADE_LINES * self.ruler.large();
+        for line in lines {
+            let (y, height) = (place(line), talk.line_height(line));
+            if y + height <= room.y || y >= room.bottom() {
+                continue;
+            }
+            let centre = y + height / 2;
+            let over = if is_more_over { centre - room.y } else { i32::MAX };
+            let under = if is_more_under { room.bottom() - centre } else { i32::MAX };
+            let reach = over.min(under);
+            if reach < zone {
+                talk.draw_faded(pen, line, (room, y), reach.max(0) as f32 / zone as f32);
+            }
+        }
+    }
+
     pub(in crate::ui) fn draw_chat(
         &self,
         pen: &mut Pen<'_, '_>,
@@ -591,6 +633,12 @@ impl Ui {
         self.draw_band(pen, KeyboardId::Chat, self.chat.band.at);
         let visible = self.chat_visible_room();
         pen.fill(Rect::new(0, 0, ruler.width, visible.y.max(ruler.bar())), roles.background);
+        // In focus no bar stands over the words, and the words stop over the robot at their foot.
+        if self.is_chat_robot_large() && self.is_head_at_foot() {
+            self.fade_chat_edges(pen, visible);
+            let foot = visible.bottom();
+            return pen.fill(Rect::new(0, foot, ruler.width, ruler.height - foot), roles.background);
+        }
         if !self.chat.is_muted {
             self.draw_disc(pen, self.chat.voice.is_talking);
         }

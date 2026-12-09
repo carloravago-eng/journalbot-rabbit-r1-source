@@ -25,7 +25,7 @@ use crate::hw::sound::volume;
 use crate::ui::keys::{Keyboard, raise, ready, take_typed};
 use crate::ui::robot::Reaction;
 use crate::ui::textroom::TextRoom;
-use crate::ui::textroom::talk::{Line, LineKind, to_speaker};
+use crate::ui::textroom::talk::{Line, LineKind, TalkStyle, to_speaker};
 use crate::ui::view::rail::Stand;
 use crate::ui::words::{HOLD_TO_TALK, VOICE};
 use crate::ui::{HOLD_TO_TALK_NS, Ui};
@@ -72,12 +72,33 @@ pub(crate) struct Chat {
     // Where the rail stood as a hold or a photo for the robot opened the conversation, which going back returns it to.
     rail_from: Option<Stand>,
     has_photo: bool,
+    // In focus, the exchange that shows, counted back from the newest.
+    focus: usize,
+}
+
+// Where each exchange of the days stands, the oldest first: its day, and its first entry and the one after its last. An exchange begins where the user speaks; what stands before that in a day is one of its own.
+fn to_exchanges(days: &[(String, Vec<Entry>)]) -> Vec<(usize, usize, usize)> {
+    let mut exchanges = Vec::new();
+    for (day, (_, entries)) in days.iter().enumerate() {
+        let mut start = 0;
+        for (at, entry) in entries.iter().enumerate() {
+            if at > start && matches!(entry.kind, EntryKind::User(_)) {
+                exchanges.push((day, start, at));
+                start = at;
+            }
+        }
+        if start < entries.len() {
+            exchanges.push((day, start, entries.len()));
+        }
+    }
+    exchanges
 }
 
 impl Chat {
     pub(crate) fn new(keys: Keyboard) -> Chat {
         Chat {
             days: Vec::new(),
+            focus: 0,
             may_have_older: true,
             has_asked_older: false,
             live: None,
@@ -114,6 +135,7 @@ impl Ui {
     }
 
     pub(super) fn open_chat(&mut self) {
+        self.focus_newest();
         (self.screen, self.chat.opened_from, self.chat.rail_from) = (Some(Screen::Chat), None, None);
         (self.chat.room.at, self.chat.is_below) = (0, false);
         (self.chat.room.scroll, self.chat.band) =
@@ -246,7 +268,7 @@ impl Ui {
         if !self.take_phase(VoiceId::Chat, phase, now_ns) {
             return false;
         }
-        self.lay_chat_live();
+        self.relay_chat_live();
         // The chat's line or card at home tells what the robot is at too.
         self.redeal_lines(&[Use::Chat]) || self.does_chat_show()
     }
@@ -300,7 +322,7 @@ impl Ui {
         }
         let previous = self.chat.height;
         self.chat.live = live;
-        self.lay_chat_live();
+        self.relay_chat_live();
         self.note_chat_growth(previous);
         self.used_at = Some(now_ns);
         self.does_chat_show()
@@ -434,7 +456,13 @@ impl Ui {
             return;
         }
         let (speaker, talk) = (self.chat.speaker.as_str(), self.talk_form());
+        let is_focus = talk.style == TalkStyle::Focus;
+        if is_focus && matches!(entry.kind, EntryKind::Searches | EntryKind::Shown) {
+            return;
+        }
         let (cells, heading_cells) = talk.cells(LineKind::Robot, speaker);
+        // Focus writes the robot's words large: wrapped as wide as the large writing goes, every row in it.
+        let cells = if is_focus { heading_cells } else { cells };
         talk.push(lines, top, LineKind::Robot, Row::gap());
         match entry.kind {
             EntryKind::User(_) => {
@@ -448,7 +476,11 @@ impl Ui {
                     let mut block_rows = Vec::new();
                     rows::lay_block(&block, previous, cells, heading_cells, &mut block_rows);
                     previous = Some(block.is_item());
-                    block_rows.into_iter().for_each(|row| talk.push(lines, top, LineKind::Robot, row));
+                    for row in block_rows {
+                        let is_large = is_focus && row.kind == rows::Kind::Text;
+                        let row = if is_large { Row { kind: rows::Kind::Heading(0), ..row } } else { row };
+                        talk.push(lines, top, LineKind::Robot, row);
+                    }
                 }
             }
             EntryKind::Searches => talk.push(lines, top, LineKind::Aside, Row::plain(String::from(SEARCHED), true)),
@@ -471,9 +503,13 @@ impl Ui {
         let (mut lines, mut top) = (core::mem::take(&mut self.chat.lines), 0);
         lines.clear();
         let days = core::mem::take(&mut self.chat.days);
-        for (day, entries) in &days {
-            self.talk_form().lay_day(day, &mut lines, &mut top);
-            entries.iter().for_each(|entry| self.lay_chat_entry(entry, &mut lines, &mut top));
+        if self.is_chat_focus() {
+            self.lay_chat_exchange(&days, &mut lines, &mut top);
+        } else {
+            for (day, entries) in &days {
+                self.talk_form().lay_day(day, &mut lines, &mut top);
+                entries.iter().for_each(|entry| self.lay_chat_entry(entry, &mut lines, &mut top));
+            }
         }
         self.chat.days = days;
         (self.chat.live_start, self.chat.entries_height, self.chat.lines) = (lines.len(), top, lines);
@@ -481,7 +517,66 @@ impl Ui {
         self.lay_chat_live();
     }
 
+    fn is_chat_focus(&self) -> bool {
+        self.look().room.talk == TalkStyle::Focus
+    }
+
+    // In focus, the one exchange that shows: what the user said and what the robot answered, the newest unless the wheel stepped back; while the user speaks a new one, none, their words coming live.
+    fn lay_chat_exchange(&mut self, days: &[(String, Vec<Entry>)], lines: &mut Vec<Line>, top: &mut i32) {
+        let exchanges = to_exchanges(days);
+        self.chat.focus = self.chat.focus.min(exchanges.len().saturating_sub(1));
+        let is_user_live = self.chat.live.as_ref().is_some_and(|entry| matches!(entry.kind, EntryKind::User(_)));
+        if self.chat.focus == 0 && (self.chat.voice.is_listening() || is_user_live) {
+            return;
+        }
+        let Some(&(day, start, end)) =
+            exchanges.len().checked_sub(1 + self.chat.focus).and_then(|at| exchanges.get(at))
+        else {
+            return;
+        };
+        if day + 1 < days.len() {
+            self.talk_form().lay_day(&days[day].0, lines, top);
+        }
+        days[day].1[start..end].iter().for_each(|entry| self.lay_chat_entry(entry, lines, top));
+    }
+
+    // In focus, steps to the exchange before (`way` 1) or after (-1) the one that shows; false where there is none.
+    pub(super) fn step_chat_exchange(&mut self, way: i32) -> bool {
+        if !self.is_chat_focus() {
+            return false;
+        }
+        let count = to_exchanges(&self.chat.days).len();
+        let Some(focus) = self.chat.focus.checked_add_signed(way as isize).filter(|focus| *focus < count) else {
+            return false;
+        };
+        self.chat.focus = focus;
+        self.lay_chat();
+        // Every exchange opens at its top, as a page does, pushed in from the way the wheel went, the robot glancing
+        // that way: an older one from above, a newer one from below.
+        (self.chat.room.at, self.chat.is_below) = (self.chat_max_scroll(), false);
+        let height = self.chat_rest_room().h as f32;
+        self.chat.room.scroll = Edge::still(self.chat_aim() + way as f32 * height);
+        self.robot.notice(0.0, -(way as f32), self.input_at.unwrap_or(0));
+        true
+    }
+
+    // In focus the newest exchange shows again, as the user says or types something new.
+    fn focus_newest(&mut self) {
+        if self.is_chat_focus() && core::mem::take(&mut self.chat.focus) != 0 {
+            self.lay_chat();
+            (self.chat.room.at, self.chat.is_below) = (0, false);
+        }
+    }
+
+    // In focus what shows depends on what is live, so the whole exchange is laid out anew.
+    fn relay_chat_live(&mut self) {
+        if self.is_chat_focus() { self.lay_chat() } else { self.lay_chat_live() }
+    }
+
     fn add_chat_entries(&mut self, new_entries: &[Entry]) {
+        if self.is_chat_focus() {
+            return self.lay_chat();
+        }
         let mut lines = core::mem::take(&mut self.chat.lines);
         lines.truncate(self.chat.live_start);
         let mut top = self.chat.entries_height;
@@ -506,7 +601,8 @@ impl Ui {
         if let Some(entry) = live.as_ref().filter(|_| is_heard) {
             self.lay_chat_entry(entry, &mut lines, &mut top);
         }
-        if self.chat.voice.is_listening() && !is_heard {
+        // In focus the robot's dots show the microphone's level.
+        if self.chat.voice.is_listening() && !is_heard && talk.style != TalkStyle::Focus {
             talk.push_meter(&mut lines, &mut top);
         }
         if may_prompt {
@@ -731,6 +827,7 @@ impl Ui {
     }
 
     pub(super) fn press_chat(&mut self, now_ns: u64) {
+        self.focus_newest();
         if self.chat.is_muted {
             self.hold_start = Some(now_ns);
             return;
@@ -750,6 +847,7 @@ impl Ui {
     }
 
     pub(super) fn send_chat(&mut self) {
+        self.focus_newest();
         if let Some(text) = take_typed(&mut self.chat.keys) {
             (self.chat.room.at, self.chat.is_below) = (0, false);
             self.chat.bids.push(Bid::Text(text));

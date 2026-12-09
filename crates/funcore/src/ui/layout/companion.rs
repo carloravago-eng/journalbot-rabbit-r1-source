@@ -1,5 +1,5 @@
 use super::stage::LOOK as STAGE;
-use super::{HomeSeat, HomeStyle, HomeWords, Layout, Look, Motion};
+use super::{FOCUS, HomeSeat, HomeStyle, HomeWords, Layout, Look, Motion};
 use crate::base::math::round;
 use crate::gfx::Rect;
 use crate::gfx::key::Ids;
@@ -38,7 +38,11 @@ impl Layout for CompanionLayout {
                 ..STAGE.list
             },
             bar: BarStyle { text: BarText::Speech, has_figure: false, has_selection: false, has_pager: false },
-            room: RoomStyle { talk: TalkStyle::Sides, has_head: true, ..STAGE.room },
+            room: RoomStyle {
+                talk: if FOCUS { TalkStyle::Focus } else { TalkStyle::Sides },
+                has_head: true,
+                ..STAGE.room
+            },
             motion: Motion::Typed,
             home: HomeStyle {
                 is_suggested: true,
