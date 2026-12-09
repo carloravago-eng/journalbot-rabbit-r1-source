@@ -101,24 +101,30 @@ impl Voice {
         self.is_talking || self.phase == Phase::Listening || self.phase.is_working()
     }
 
-    pub(super) fn write_word(&self, now_ns: u64, text: &mut String) -> bool {
-        let word = match self.phase {
-            Phase::Idle => return false,
+    // The word for what the voice is at, without the time it has listened: none while idle.
+    pub(super) const fn phase_word(&self) -> Option<&'static str> {
+        Some(match self.phase {
+            Phase::Idle => return None,
             Phase::Failed(cause) => cause_word(cause),
-            Phase::Listening => {
-                text.push_str(LISTENING);
-                text.push(' ');
-                write_duration(text, self.stopwatch.start_ns.map_or(0, |start_ns| seconds_since(start_ns, now_ns)));
-                return true;
-            }
+            Phase::Listening => LISTENING,
             Phase::Writing => TRANSCRIBING,
             Phase::Thinking => THINKING,
             Phase::Searching => SEARCHING,
             Phase::Speaking => READING,
             Phase::Waking => WAKING,
             Phase::Connecting => CONNECTING,
+        })
+    }
+
+    pub(super) fn write_word(&self, now_ns: u64, text: &mut String) -> bool {
+        let Some(word) = self.phase_word() else {
+            return false;
         };
         text.push_str(word);
+        if self.phase == Phase::Listening {
+            text.push(' ');
+            write_duration(text, self.stopwatch.start_ns.map_or(0, |start_ns| seconds_since(start_ns, now_ns)));
+        }
         true
     }
 }

@@ -63,6 +63,12 @@ const HALF_FROM: f32 = 0.25;
 const LIT: f32 = 0.38;
 const FAINT: f32 = 0.17;
 const RIPPLED: f32 = 0.25;
+// The soft oval edge every dot but the eyes' shrinks toward, so no animation shows the grid's straight sides:
+// its half widths in dots, how far in the shrinking begins, and the smallest share of its size a dot keeps.
+const EDGE: (f32, f32) = (7.2, 5.2);
+const EDGE_SOFTNESS: f32 = 0.35;
+const EDGE_LEAST: f32 = 0.35;
+const EDGE_GONE: f32 = 0.05;
 const STEPS: usize = 12;
 /// The points of one dot's outline.
 pub(super) const POINTS: usize = STEPS;
@@ -215,6 +221,12 @@ fn dot_at(look: &Look, moment: Option<Moment>, column: usize, row: usize) -> Dot
     }
 }
 
+// How much of its size a dot keeps at its place in the grid: whole inside the oval's soft edge, none beyond it.
+fn edge_share(column: usize, row: usize) -> f32 {
+    let (dx, dy) = ((column as f32 - MIDDLE.0) / EDGE.0, (row as f32 - MIDDLE.1) / EDGE.1);
+    ((1.0 - sqrt(dx * dx + dy * dy)) / EDGE_SOFTNESS).clamp(0.0, 1.0)
+}
+
 fn circle(points: &mut Vec<Point>, (x, y): (f32, f32), radius: f32) {
     points.clear();
     for step in 0..STEPS {
@@ -238,11 +250,13 @@ pub(super) fn outlines(
     let top = low.y + (height - (ROWS - 1) as f32 * space) / 2.0;
     for row in 0..ROWS {
         for column in 0..COLUMNS {
+            let edge = edge_share(column, row);
             let (piece, share) = match dot_at(look, moment, column, row) {
                 Dot::Eye => (Piece::Tip, LIT),
-                Dot::Mouth | Dot::Voice => (Piece::Body, LIT),
-                Dot::Rippled => (Piece::Body, RIPPLED),
                 Dot::Faint => (Piece::Grid, FAINT),
+                _ if edge <= EDGE_GONE => (Piece::Grid, FAINT),
+                Dot::Mouth | Dot::Voice => (Piece::Body, LIT * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
+                Dot::Rippled => (Piece::Body, RIPPLED * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
             };
             circle(points, (left + column as f32 * space, top + row as f32 * space), share * space);
             visit(piece, points);
@@ -297,6 +311,13 @@ mod tests {
         let lit = |seconds| dot_at(&Look::REST, Some(Moment::Waking(seconds)), 7, 5) != Dot::Faint;
         assert!(lit(0.0) && !lit(WAKING), "the middle lights first and is dark again by the end");
         assert_eq!(count(&Look::REST, Some(Moment::Waking(WAKING)), Dot::Eye), 0);
+    }
+
+    #[test]
+    fn edge_is_soft_and_round() {
+        assert_eq!(edge_share(7, 5), 1.0, "the middle keeps its whole size");
+        assert_eq!([edge_share(0, 0), edge_share(14, 10)], [0.0, 0.0], "the grid's corners show nothing");
+        assert!(edge_share(0, 5) < edge_share(3, 5) && edge_share(3, 5) <= 1.0, "dots shrink toward the sides");
     }
 
     #[test]

@@ -421,6 +421,11 @@ impl Ui {
                 self.press(now_ns);
                 None
             }
+            // A hold at home that talks on the chat's card sends what was said as it is let go, and clicks nothing.
+            (Event::PttUp, None) if self.chat.voice.is_talking => {
+                self.release_chat();
+                None
+            }
             (Event::PttUp, _) => self.click(screen, now_ns),
             (Event::Wheel(detents), _) => self.wheel(detents, screen, now_ns),
         }

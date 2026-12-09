@@ -880,7 +880,8 @@ impl Ui {
         let tally = self.tally;
         let Use::Open(destination) = action else {
             match action {
-                Use::Chat | Use::Journal => text.push_str(HOLD_TO_TALK),
+                Use::Chat => text.push_str(self.chat_line_word()),
+                Use::Journal => text.push_str(HOLD_TO_TALK),
                 Use::Forget => text.push_str(FORGET_WORD),
                 Use::Robot | Use::Open(_) => {}
             }
