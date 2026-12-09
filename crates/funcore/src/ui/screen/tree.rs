@@ -198,7 +198,7 @@ const TOOLS: [Node; 6] = [
 pub(super) const MEMORY_ICON: &str = icon!("person_book");
 pub(super) const DAYS_ICON: &str = icon!("calendar_month");
 pub(super) const JOURNAL_ICON: &str = icon!("auto_stories");
-const ROBOT_SETTINGS: [Node; 9] = [
+const ROBOT_SETTINGS: [Node; 10] = [
     menu(Menu::Tools, icon!("handyman"), &TOOLS),
     setting(scene::CHAT_MODEL, MODEL_ICON, Setting::Model(Task::Chat)),
     setting(scene::CHAT_REASONING, EFFORT_ICON, Setting::Effort(Task::Chat)),
@@ -207,6 +207,7 @@ const ROBOT_SETTINGS: [Node; 9] = [
     screen(scene::MEMORY, MEMORY_ICON, Destination::Memory),
     screen(scene::DAYS, DAYS_ICON, Destination::Days),
     screen(scene::JOURNAL, JOURNAL_ICON, Destination::Journal),
+    setting(scene::REMINDER, icon!("schedule"), Setting::Journal),
     leaf(scene::FORGET, icon!("delete_history"), Use::Forget),
 ];
 const SIGNAL_SETTINGS: [Node; 10] = [

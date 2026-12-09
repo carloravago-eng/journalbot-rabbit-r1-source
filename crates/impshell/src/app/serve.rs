@@ -9,6 +9,7 @@ use r1_funcore::domain::aloud::state::Report;
 use r1_funcore::domain::app;
 use r1_funcore::domain::app::cycle::{Cycle, Pass};
 use r1_funcore::domain::bell::RINGS_LINE;
+use r1_funcore::domain::chat::journal::RINGS_LINE as JOURNAL_RINGS_LINE;
 use r1_funcore::domain::router::Asker;
 use r1_funcore::domain::signal::robot::Reply;
 use r1_funcore::gfx::Picture;
@@ -181,6 +182,7 @@ impl App {
             }
             Source::Tilt => self.serve_tilt(),
             Source::Bell => self.serve_bell(now, pass),
+            Source::Journal => self.serve_journal(now, pass),
         }
     }
 
@@ -191,6 +193,17 @@ impl App {
         let action = self.ui.ring(sys::realtime_seconds(), now);
         if action == Some(Action::Wake) {
             log!("{RINGS_LINE}");
+        }
+        self.act(action, now, pass);
+    }
+
+    fn serve_journal(&mut self, now: u64, pass: &mut Pass) {
+        self.journal.acknowledge();
+        self.journal_at.forget();
+        self.cycle.note_change(true);
+        let action = self.ui.ring_journal();
+        if action == Some(Action::Wake) {
+            log!("{JOURNAL_RINGS_LINE}");
         }
         self.act(action, now, pass);
     }

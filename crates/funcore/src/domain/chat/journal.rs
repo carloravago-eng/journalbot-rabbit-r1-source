@@ -1,6 +1,6 @@
 //! The day's guided check-in, written by the robot about its owner.
 
-use crate::base::time::Moment;
+use crate::base::time::{Moment, SECONDS_PER_HOUR, next_of_day};
 use crate::domain::paper::sheet::HEAD_END;
 use alloc::format;
 use alloc::string::String;
@@ -9,6 +9,14 @@ const CHECK_IN: &str = include_str!("../../../assets/chat/journal.txt");
 
 /// The answer once the day's entry is saved.
 pub const SAVED: &str = "Saved as today's journal entry.";
+
+/// The log line of the reminder that wakes the device.
+pub const RINGS_LINE: &str = "wake: the journal's reminder rings";
+
+/// The local time of the next reminder after a local time; none while it is off.
+pub(crate) fn next_reminder(hour: Option<u8>, local: u64) -> Option<u64> {
+    Some(next_of_day(local, u64::from(hour?) * SECONDS_PER_HOUR))
+}
 
 /// The check-in's instructions, with `existing` (today's entry, where a check-in already wrote one) folded in rather than lost.
 pub(super) fn to_instructions(existing: &str) -> String {
@@ -61,5 +69,18 @@ mod tests {
             folded.contains("fold what it holds into the new one rather than losing it:\n\n## Day\n\nQuiet day."),
             "{folded}"
         );
+    }
+
+    #[test]
+    fn reminder_hour() {
+        let at = |day: u8, hour: u8, minute: u8| {
+            Moment { year: 2026, month: 10, day, weekday: 0, hour, minute, second: 30 }.to_seconds()
+        };
+        assert_eq!(
+            (next_reminder(Some(20), at(13, 19, 59)), next_reminder(Some(20), at(13, 20, 0))),
+            (Some(at(13, 20, 0) - 30), Some(at(14, 20, 0) - 30)),
+            "the next time the clock shows the hour, today or tomorrow"
+        );
+        assert_eq!(next_reminder(None, at(13, 20, 0)), None, "off rings never");
     }
 }

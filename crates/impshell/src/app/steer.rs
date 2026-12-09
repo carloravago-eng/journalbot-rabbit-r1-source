@@ -125,6 +125,7 @@ impl App {
         let home = (self.ui.does_home_show(), day_number(clock::local()));
         self.steer_requests(home);
         self.steer_bell();
+        self.steer_journal();
         self.cycle.note_change(self.ui.update_memo_work(now));
         if let Some(words) = self.scene_words.change(self.ui.scene().to_words()) {
             log!("{}", scene::to_line(words));
@@ -242,6 +243,17 @@ impl App {
         if let Some(is_ringing) = self.is_ringing.change(self.ui.does_ring_sound()) {
             log!("{}", bell::to_ring_line(is_ringing));
             self._ring_sound = is_ringing.then(ring_sound).flatten();
+        }
+    }
+
+    fn steer_journal(&mut self) {
+        if let Some(at) = self.journal_at.change(self.ui.next_journal_s()) {
+            match self.journal.arm(at) {
+                Ok(true) => {}
+                // The clocks were set since the alarm was last heard, which its reading takes in: it is set after that.
+                Ok(false) => self.journal_at.forget(),
+                Err(e) => log!("journal: the alarm: {e}"),
+            }
         }
     }
 

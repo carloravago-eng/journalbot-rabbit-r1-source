@@ -139,6 +139,10 @@ impl Ui {
                 Some(hour) => write!(text, "{hour:02}:00"),
                 None => text.write_str(OFF),
             },
+            Setting::Journal => match settings.journal_hour {
+                Some(hour) => write!(text, "{hour:02}:00"),
+                None => text.write_str(OFF),
+            },
             Setting::Limit => match settings.terms.limit {
                 Some(dollars) => write!(text, "${dollars} A MONTH"),
                 None => text.write_str(NO_LIMIT),

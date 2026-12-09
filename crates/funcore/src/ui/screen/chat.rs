@@ -3,8 +3,10 @@ use super::bar::BarWords;
 use super::voice::{RequestList, Voice, VoiceId};
 use super::{BACKWARD, FORWARD, Screen, View};
 use crate::base::text::has_words;
+use crate::base::time::offset::{to_local, to_utc};
 use crate::domain::camera::Shot;
 use crate::domain::chat::MAX_TEXT_CHARS;
+use crate::domain::chat::journal::next_reminder;
 use crate::domain::chat::state::{Chore, Lapse, Milestone, Report};
 use crate::domain::chat::tools::{Act, Asked, Destination, Readout};
 use crate::domain::chat::transcript::{Entry, EntryKind};
@@ -127,6 +129,18 @@ impl Ui {
     pub(super) fn open_chat_for_journal(&mut self) {
         self.open_chat();
         self.chat.bids.push(Bid::Job(Chore::Journal));
+    }
+
+    /// The next time the journal's nightly reminder is due, in seconds of UTC; none while it is off.
+    pub fn next_journal_s(&self) -> Option<u64> {
+        let local = to_local(self.utc?, self.settings.offset);
+        Some(to_utc(next_reminder(self.settings.journal_hour, local)?, self.settings.offset))
+    }
+
+    /// Opens the check-in as the reminder rings; wakes the device where it slept.
+    pub fn ring_journal(&mut self) -> Option<Action> {
+        self.open_chat_for_journal();
+        (!self.is_awake()).then_some(Action::Wake)
     }
 
     /// Takes the mute state and the robot's name; true if the screen changed.

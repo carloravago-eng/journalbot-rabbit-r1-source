@@ -560,7 +560,7 @@ mod tests {
             "what waits for the user's click, by the settings' own names: {changes}"
         );
         assert!(
-            changes.contains("value is on or off for a switch; for daily_news an hour 0 to 23 of the device's clock, or off; for spending_limit 1, 2, 5, 10, 20, 25, 50 or 100 dollars a month, or none; for signal_fetch 0, 5, 10, 15 or 60 minutes, 0 for never; for signal_said text or voice; for auto_replies "),
+            changes.contains("value is on or off for a switch; for daily_news or journal_hour an hour 0 to 23 of the device's clock, or off; for spending_limit 1, 2, 5, 10, 20, 25, 50 or 100 dollars a month, or none; for signal_fetch 0, 5, 10, 15 or 60 minutes, 0 for never; for signal_said text or voice; for auto_replies "),
             "the words a value is read by, as the settings read them: {changes}"
         );
         assert!(

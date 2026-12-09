@@ -7,6 +7,7 @@ use alloc::string::String;
 
 pub(crate) const CHAT: &str = "CHAT";
 pub(crate) const JOURNAL: &str = "JOURNAL";
+pub(crate) const REMINDER: &str = "REMINDER";
 pub(crate) const SIGNAL: &str = "SIGNAL";
 pub(crate) const CALLS: &str = "CALLS";
 pub(crate) const CAMERA: &str = "CAMERA";

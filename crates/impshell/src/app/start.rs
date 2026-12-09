@@ -97,6 +97,7 @@ impl App {
         let meter = require(&mut epoll, Epoll::add, Source::Battery, meter, Meter::fd);
         let gate = require(&mut epoll, Epoll::add, Source::Suspend, Gate::new(), Gate::fd);
         let bell = require(&mut epoll, Epoll::add_wakeup, Source::Bell, Alarm::new(Reason::Bell), Alarm::fd);
+        let journal = require(&mut epoll, Epoll::add_wakeup, Source::Journal, Alarm::new(Reason::Journal), Alarm::fd);
 
         let facts = device::start_facts(
             sys::read_kernel_text(sys::OS_RELEASE).ok(),
@@ -239,6 +240,8 @@ impl App {
             _notice_sound: None,
             bell,
             bell_at: Latch::default(),
+            journal,
+            journal_at: Latch::default(),
             is_ringing: Latch::with(false),
             _ring_sound: None,
             logging: Latch::default(),

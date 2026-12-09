@@ -82,7 +82,7 @@ macro_rules! sources {
 sources! {
     Console, Uevent, Battery, Storage, Camera, Tilt, Gallery, Settings, Radio, Magic, Cost, Time, Logs, Suspend, Memos,
     Scribe, Talk, Editor, Aloud, Rundown, #[cfg(feature = "debug-shell")] Shell, About, Frames, Chat, Keys,
-    Pokedex, Signal, Drafts, Bell, Cell, Microphone, Web, Setter, Curator, Router, Calls,
+    Pokedex, Signal, Drafts, Bell, Journal, Cell, Microphone, Web, Setter, Curator, Router, Calls,
 }
 
 fn mark_slot(cmdline: &str) -> bool {
@@ -217,6 +217,8 @@ struct App {
     _notice_sound: Option<sound::SoundStream>,
     bell: Alarm,
     bell_at: Latch<Option<u64>>,
+    journal: Alarm,
+    journal_at: Latch<Option<u64>>,
     is_ringing: Latch<bool>,
     _ring_sound: Option<sound::SoundStream>,
     logging: Latch<Logging>,

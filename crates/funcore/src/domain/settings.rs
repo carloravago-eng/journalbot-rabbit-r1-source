@@ -42,6 +42,7 @@ const KEY_LIMIT: &str = "limit";
 const KEY_MODEL: &str = "model";
 const KEY_TOOL: &str = "tool";
 const KEY_NEWS: &str = "news";
+const KEY_JOURNAL: &str = "journal";
 const KEY_SIGNAL_SAID: &str = "signal_said";
 const KEY_SIGNAL_TEXT: &str = "signal_text";
 const KEY_POKEDEX: &str = "pokedex";
@@ -149,6 +150,8 @@ pub struct Settings {
     pub terms: Terms,
     pub tools: Tools,
     pub edition: Edition,
+    /// The hour, local time, the journal's nightly reminder rings at; none for off.
+    pub journal_hour: Option<u8>,
     /// True where a message said for Signal goes as a voice note, false where the speech model writes it down.
     pub is_said_voice: bool,
     /// True where Signal's conversations show text alone.
@@ -186,6 +189,7 @@ impl Default for Settings {
             terms: Terms { limit: Some(DEFAULT_LIMIT), ..Terms::default() },
             tools: Tools::default(),
             edition: Edition::default(),
+            journal_hour: None,
             is_said_voice: false,
             is_text_only: false,
             pokedex: Language::default(),
@@ -277,6 +281,7 @@ pub enum Setting {
     AutoGap,
     AutoHourly,
     Edition,
+    Journal,
     Limit,
     PokedexLanguage,
     Cellular,
@@ -288,8 +293,9 @@ pub enum Setting {
 
 impl Setting {
     // Every setting set where it stands, in the order the robot is told them.
-    pub(super) const ALL: [Setting; 37] = [
+    pub(super) const ALL: [Setting; 38] = [
         Setting::Edition,
+        Setting::Journal,
         Setting::SignalAloud,
         Setting::TextOnly,
         Setting::Tool(Tool::Web),
@@ -336,6 +342,7 @@ impl Setting {
     pub(super) const fn to_name(self) -> &'static str {
         match self {
             Setting::Edition => "daily_news",
+            Setting::Journal => "journal_hour",
             Setting::SignalAloud => "signal_read_aloud",
             Setting::TextOnly => "signal_text_only",
             Setting::Tool(Tool::Web) => "tool_web",
@@ -396,6 +403,7 @@ impl Setting {
             Setting::Model(_) => Value::Model(Model::parse(word)?),
             Setting::Effort(_) => Value::Effort(Effort::parse(word)?),
             Setting::Edition => Value::Step(parse_hour(word)?.map(u16::from)),
+            Setting::Journal => Value::Step(parse_hour(word)?.map(u16::from)),
             Setting::Limit => Value::Step(parse_limit(word)?),
             Setting::SignalWake => Value::Step(Some(small(&SIGNAL_WAKES)?)),
             Setting::AutoReplies => Value::Step(Some(small(&AUTO_REPLIES_ALLOWED)?)),
@@ -409,7 +417,7 @@ impl Setting {
 // What a model is told of a change of a setting: which changes wait for the owner's click, as `Settings::is_eased` holds them, and the words `Setting::parse_value` reads each value by.
 pub(super) fn to_change_description() -> String {
     format!(
-        "Change one of the device's settings. A change takes effect once your reply is over, but for one that leaves the device less safe or less private, a tool switched on, signal_read_aloud on, signal_said {SAID_AS_TEXT}, keep_sim_pin on, usb_drive on, usb_modem on or vpn off, which waits on its line for the user's click: the answer tells which, and of one that waits say so, and never that it is set. value is {ON} or {OFF} for a switch; for daily_news an hour 0 to {} of the device's clock, or {OFF}; for spending_limit {} dollars a month, or {NO_LIMIT}; for signal_fetch {} minutes, 0 for never; for signal_said {SAID_AS_TEXT} or {SAID_AS_VOICE}; for auto_replies {}; for auto_gap {} seconds; for auto_hourly {}; for a model {}, the cheapest first; for a reasoning {}; for pokedex_language {}.",
+        "Change one of the device's settings. A change takes effect once your reply is over, but for one that leaves the device less safe or less private, a tool switched on, signal_read_aloud on, signal_said {SAID_AS_TEXT}, keep_sim_pin on, usb_drive on, usb_modem on or vpn off, which waits on its line for the user's click: the answer tells which, and of one that waits say so, and never that it is set. value is {ON} or {OFF} for a switch; for daily_news or journal_hour an hour 0 to {} of the device's clock, or {OFF}; for spending_limit {} dollars a month, or {NO_LIMIT}; for signal_fetch {} minutes, 0 for never; for signal_said {SAID_AS_TEXT} or {SAID_AS_VOICE}; for auto_replies {}; for auto_gap {} seconds; for auto_hourly {}; for a model {}, the cheapest first; for a reasoning {}; for pokedex_language {}.",
         HOURS_IN_A_DAY - 1,
         to_listing(LIMITS, OR),
         to_listing(SIGNAL_WAKES, OR),
@@ -489,6 +497,9 @@ impl Settings {
                 next.terms.models[task as usize] = Thinking::new(self.terms.thinking(task).model(), effort);
             }
             (Setting::Edition, Value::Step(hour)) => next.edition.hour = hour.and_then(|hour| u8::try_from(hour).ok()),
+            (Setting::Journal, Value::Step(hour)) => {
+                next.journal_hour = hour.and_then(|hour| u8::try_from(hour).ok());
+            }
             (Setting::Limit, Value::Step(dollars)) => next.terms.limit = dollars,
             (Setting::SignalWake, Value::Step(Some(minutes))) => {
                 next.signal_wake = u8::try_from(minutes).unwrap_or(self.signal_wake);
@@ -514,6 +525,7 @@ impl Settings {
                 | Setting::Model(_)
                 | Setting::Effort(_)
                 | Setting::Edition
+                | Setting::Journal
                 | Setting::Limit
                 | Setting::SignalWake
                 | Setting::AutoReplies
@@ -540,6 +552,7 @@ impl Settings {
             Setting::Model(task) => Value::Model(self.terms.thinking(task).model()),
             Setting::Effort(task) => Value::Effort(self.terms.thinking(task).effort()),
             Setting::Edition => Value::Step(self.edition.hour.map(u16::from)),
+            Setting::Journal => Value::Step(self.journal_hour.map(u16::from)),
             Setting::Limit => Value::Step(self.terms.limit),
             Setting::SignalWake => Value::Step(Some(u16::from(self.signal_wake))),
             Setting::AutoReplies => Value::Step(Some(u16::from(self.auto_replies))),
@@ -577,6 +590,7 @@ impl Settings {
             Setting::Tunnel => next.uses_tunnel || !self.uses_tunnel,
             Setting::TextOnly
             | Setting::Edition
+            | Setting::Journal
             | Setting::Limit
             | Setting::SignalWake
             | Setting::AutoReplies
@@ -592,7 +606,7 @@ impl Settings {
     fn value_word(&self, setting: Setting) -> String {
         match (setting, self.value(setting)) {
             (Setting::SaidVoice, Value::Switch(is_voice)) => String::from(said_word(is_voice)),
-            (Setting::Edition, Value::Step(hour)) => hour_word(hour),
+            (Setting::Edition | Setting::Journal, Value::Step(hour)) => hour_word(hour),
             (Setting::Limit, Value::Step(dollars)) => limit_word(dollars),
             (_, Value::Switch(is_on)) => String::from(switch_word(is_on)),
             (_, Value::Step(step)) => step.map_or_else(String::new, |step| format!("{step}")),
@@ -656,6 +670,11 @@ impl Settings {
                 let next_at = step_index(at, usize::from(HOURS_IN_A_DAY) + 1, way)?;
                 next.edition.hour = next_at.checked_sub(1).map(|hour| hour as u8);
             }
+            Setting::Journal => {
+                let at = self.journal_hour.map_or(0, |hour| usize::from(hour) + 1);
+                let next_at = step_index(at, usize::from(HOURS_IN_A_DAY) + 1, way)?;
+                next.journal_hour = next_at.checked_sub(1).map(|hour| hour as u8);
+            }
             Setting::Limit => {
                 let at = self.terms.limit.and_then(|dollars| LIMITS.iter().position(|step| *step == dollars));
                 let next_at = step_index(at.unwrap_or(LIMITS.len()), LIMITS.len() + 1, way)?;
@@ -692,6 +711,7 @@ impl Settings {
                 merge_field(self.tools.0[at], default.tools.0[at], stored.tools.0[at])
             })),
             edition: merge_field(self.edition, default.edition, stored.edition),
+            journal_hour: merge_field(self.journal_hour, default.journal_hour, stored.journal_hour),
             is_said_voice: merge_field(self.is_said_voice, default.is_said_voice, stored.is_said_voice),
             is_text_only: merge_field(self.is_text_only, default.is_text_only, stored.is_text_only),
             pokedex: merge_field(self.pokedex, default.pokedex, stored.pokedex),
@@ -719,6 +739,7 @@ impl Settings {
             .filter_map(|line| parse_named_switch(line, Tool::parse))
             .fold(default.tools, |tools, (tool, is_on)| tools.with(tool, is_on));
         let edition = Edition { hour: last_value(text, KEY_NEWS, parse_hour).unwrap_or(default.edition.hour) };
+        let journal_hour = last_value(text, KEY_JOURNAL, parse_hour).unwrap_or(default.journal_hour);
         let number = parse_number;
         let switch = |word: &str| parse_switch(word.trim());
         let brightness = |percent| BRIGHTNESS_SCALE.nearest(percent);
@@ -744,6 +765,7 @@ impl Settings {
             terms,
             tools,
             edition,
+            journal_hour,
             is_said_voice: last_value(text, KEY_SIGNAL_SAID, parse_said).unwrap_or(default.is_said_voice),
             is_text_only: last_value(text, KEY_SIGNAL_TEXT, switch).unwrap_or(default.is_text_only),
             pokedex: last_value(text, KEY_POKEDEX, |word| Language::parse(word.trim())).unwrap_or(default.pokedex),
@@ -788,6 +810,7 @@ impl Settings {
             line(KEY_TOOL, &format!("{} {}", tool.to_word(), switch_word(self.tools.is_on(tool))));
         }
         line(KEY_NEWS, &hour_word(self.edition.hour));
+        line(KEY_JOURNAL, &hour_word(self.journal_hour));
         line(KEY_SIGNAL_SAID, &said_word(self.is_said_voice));
         line(KEY_SIGNAL_TEXT, &switch_word(self.is_text_only));
         line(KEY_POKEDEX, &self.pokedex.code());
@@ -812,7 +835,7 @@ pub(crate) mod tests {
     use alloc::vec::Vec;
 
     // The lines of the settings the file of an earlier firmware lacks, as a new device has them.
-    pub(crate) const DEFAULT_TAIL: &str = "colours rail C\nlimit 25\nmodel robot gpt-6.1-terra high\nmodel recollection gpt-6.1-terra high\nmodel notes gpt-6.1-terra high\nmodel news gpt-6.1-terra high\nmodel auto gpt-6.1-terra high\nmodel web gpt-6.1-terra high\nmodel bell gpt-6.1-terra high\nmodel rundowns gpt-6.1-terra high\ntool web on\ntool device on\ntool notes on\ntool news on\ntool camera on\ntool signal off\nnews 8\nsignal_said text\nsignal_text off\npokedex en\ncellular off\nkeep_pin on\nusb_drive off\nusb_modem off\nvpn off\n";
+    pub(crate) const DEFAULT_TAIL: &str = "colours rail C\nlimit 25\nmodel robot gpt-6.1-terra high\nmodel recollection gpt-6.1-terra high\nmodel notes gpt-6.1-terra high\nmodel news gpt-6.1-terra high\nmodel auto gpt-6.1-terra high\nmodel web gpt-6.1-terra high\nmodel bell gpt-6.1-terra high\nmodel rundowns gpt-6.1-terra high\ntool web on\ntool device on\ntool notes on\ntool news on\ntool camera on\ntool signal off\nnews 8\njournal off\nsignal_said text\nsignal_text off\npokedex en\ncellular off\nkeep_pin on\nusb_drive off\nusb_modem off\nvpn off\n";
 
     fn nearest_brightness(percent: u32) -> u8 {
         BRIGHTNESS_SCALE.nearest(percent)
@@ -843,6 +866,7 @@ pub(crate) mod tests {
                 terms: Terms { models: [Thinking::new(Model::Astra, Effort::Max); Task::ALL.len()], limit: None },
                 tools: Tools::default().with(Tool::Web, false).with(Tool::Signal, true),
                 edition: Edition { hour: None },
+                journal_hour: Some(22),
                 is_said_voice: true,
                 is_text_only: true,
                 pokedex: Language::Italian,
@@ -949,7 +973,7 @@ pub(crate) mod tests {
     #[test]
     fn features_lines() {
         let settings = Settings::parse(
-            "limit 7\nlimit 50\nlimit lots\nmodel robot gpt-6.1-sol none\nmodel news gpt-6-astra xhigh\nmodel news gpt-7 low\nmodel auto gpt-6-luna\nmodel nobody gpt-6-luna low\ntool web off\ntool signal on\ntool radio on\ntool news maybe\nnews 19\nnews 24\nrundown finance off\nrundown weather off\nsignal_said voice\nsignal_said loud\nsignal_text on\n",
+            "limit 7\nlimit 50\nlimit lots\nmodel robot gpt-6.1-sol none\nmodel news gpt-6-astra xhigh\nmodel news gpt-7 low\nmodel auto gpt-6-luna\nmodel nobody gpt-6-luna low\ntool web off\ntool signal on\ntool radio on\ntool news maybe\nnews 19\nnews 24\njournal 21\nrundown finance off\nrundown weather off\nsignal_said voice\nsignal_said loud\nsignal_text on\n",
         );
         assert_eq!(settings.terms.limit, Some(50), "a limit that is one of its steps");
         assert_eq!(
@@ -960,11 +984,13 @@ pub(crate) mod tests {
         assert_eq!(settings.terms.thinking(Task::Auto), Thinking::STANDARD, "a line without its effort reads as none");
         assert_eq!(settings.tools, Tools::default().with(Tool::Web, false).with(Tool::Signal, true));
         assert_eq!(settings.edition, Edition { hour: Some(19) });
+        assert_eq!(settings.journal_hour, Some(21));
         assert!(settings.is_said_voice && settings.is_text_only);
         assert_eq!(
             (Settings::parse("limit none\n").terms.limit, Settings::parse("news off\n").edition.hour),
             (None, None)
         );
+        assert_eq!(Settings::parse("journal off\n").journal_hour, None);
         assert_eq!(
             Settings::parse("model notes gpt-6.1-sol low\nmodel translator gpt-6-astra max\n")
                 .terms
@@ -1005,6 +1031,7 @@ pub(crate) mod tests {
                 terms: Terms { limit: Some(5), ..Terms::default() },
                 tools: Tools::default().with(Tool::Camera, false),
                 edition: Edition { hour: Some(6) },
+                journal_hour: Some(21),
                 is_said_voice: true,
                 is_text_only: true,
                 pokedex: Language::German,
@@ -1063,6 +1090,13 @@ pub(crate) mod tests {
             "off below the first hour, 23:00 the last"
         );
         assert_eq!(hour(None).stepped(Setting::Edition, 1).map(|next| next.edition.hour), Some(Some(0)));
+        let journal_hour = |journal_hour| Settings { journal_hour, ..settings };
+        assert_eq!(step(Setting::Journal, 1).map(|next| next.journal_hour), Some(Some(0)), "off is the first step");
+        assert_eq!(
+            [journal_hour(None).stepped(Setting::Journal, -1), journal_hour(Some(23)).stepped(Setting::Journal, 1)],
+            [None, None],
+            "off below the first hour, 23:00 the last"
+        );
         let limit = |limit| Settings { terms: Terms { limit, ..settings.terms }, ..settings };
         assert_eq!(step(Setting::Limit, 1).map(|next| next.terms.limit), Some(Some(50)));
         assert_eq!(
@@ -1126,6 +1160,10 @@ pub(crate) mod tests {
         assert_eq!(change("spending_limit", "7"), None, "a value that is none of the steps");
         assert_eq!(change("daily_news", "off").map(|(next, eased)| (next.edition.hour, eased)), Some((None, true)));
         assert_eq!(change("daily_news", "6").map(|change| change.1), Some(true), "another hour while it is on");
+        assert_eq!(
+            change("journal_hour", "21").map(|(next, eased)| (next.journal_hour, eased)),
+            Some((Some(21), true))
+        );
         assert_eq!(
             [change("signal_fetch", "0"), change("signal_fetch", "5")].map(|change| change.map(|change| change.1)),
             [Some(true), Some(true)],
@@ -1204,7 +1242,8 @@ pub(crate) mod tests {
                 && readout.contains("- bell_reasoning: high\n")
                 && readout.contains("- spending_limit: 25\n")
                 && readout.contains("- tool_signal: off\n")
-                && readout.contains("- daily_news: 8\n"),
+                && readout.contains("- daily_news: 8\n")
+                && readout.contains("- journal_hour: off\n"),
             "{readout}"
         );
     }
