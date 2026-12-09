@@ -421,7 +421,7 @@ impl Ui {
                 self.press(now_ns);
                 None
             }
-            // A hold at home that talks on the chat's card sends what was said as it is let go, and clicks nothing.
+            // A hold at home that talks in place sends what was said as it is let go, and clicks nothing.
             (Event::PttUp, None) if self.chat.voice.is_talking => {
                 self.release_chat();
                 None

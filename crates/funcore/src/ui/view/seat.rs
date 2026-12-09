@@ -5,7 +5,7 @@ use crate::gfx::icon::Icon;
 use crate::ui::Ui;
 use crate::ui::grid::Grid;
 use crate::ui::kit::read_icon;
-use crate::ui::robot::{Activity, Scene, Seat};
+use crate::ui::robot::{Activity, Scene, Seat, TURNS};
 use crate::ui::ruler::HOME_SCALE;
 use crate::ui::screen::Screen;
 use crate::ui::screen::tree::{HOME, NOTHING, Shape};
@@ -36,6 +36,8 @@ impl Ui {
 
     pub(in crate::ui) fn seat_in_square(&self, left: i32, top: i32) -> Seat {
         let ((width, height), side) = (self.ruler.home_box(), self.ruler.home_side() as f32);
+        // The square is as wide as the robot's diagonal, room to turn in; one that never turns fills its width.
+        let (width, height) = if TURNS { (width, height) } else { (side, side * height / width.max(1.0)) };
         let (x, y) = (left as f32 + (side - width) / 2.0, top as f32 + (side - height) / 2.0);
         Seat { x, y, width, height, quarters: 0, turn: 0.0 }
     }

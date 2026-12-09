@@ -20,9 +20,9 @@ The display is 480x640, portrait. Home in this theme, top to bottom:
    selection and the selected one's name under the row: **CHAT, FEED, PLAY, NAP, APPS**. A click does the
    selected action. **APPS** opens the normal menus (the tree's home as Dial lays it out, or the `EVERYTHING`
    branch Companion uses), so every other feature stays one click away.
-5. **Holding the button talks to the bot without leaving home**, as Deck's home now does (`does_card_talk` in
-   `ui/screen/chat.rs`): extend that to this theme's home, the pet's eyes listening as the dots' listening
-   animation already shows.
+5. **Holding the button talks to the bot without leaving home**, as every theme's home now does
+   (`does_home_talk` in `ui/screen/chat.rs`), the pet's eyes listening as the dots' listening animation
+   already shows.
 
 The theme's card on THEMES, its name and its line: `PET`, `A FRIEND THAT NEEDS YOU` (words in `ui/words.rs`).
 Menus below home are laid out as Dial's are.
@@ -104,4 +104,4 @@ flasher's `ffmpeg_encodes_recording` test fails here only because ffmpeg is not 
   wake-up animations, a soft oval edge, and an eyes menu icon; no tilt (`robot::TURNS`).
 - Signal is hidden (`unused` in `ui/screen/tree.rs`).
 - The journal check-in (`JOURNAL_PLAN.md`).
-- On Deck's home a hold talks to the bot without opening the conversation (`does_card_talk`).
+- At home, in every theme, a hold talks to the bot without opening the conversation (`does_home_talk`).

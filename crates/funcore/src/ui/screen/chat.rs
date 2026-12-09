@@ -26,7 +26,6 @@ use crate::ui::keys::{Keyboard, raise, ready, take_typed};
 use crate::ui::robot::Reaction;
 use crate::ui::textroom::TextRoom;
 use crate::ui::textroom::talk::{Line, LineKind, to_speaker};
-use crate::ui::view::lines::List;
 use crate::ui::view::rail::Stand;
 use crate::ui::words::{HOLD_TO_TALK, VOICE};
 use crate::ui::{HOLD_TO_TALK_NS, Ui};
@@ -248,8 +247,8 @@ impl Ui {
             return false;
         }
         self.lay_chat_live();
-        // The chat's card at home tells what the robot is at too.
-        self.deal_hero()
+        // The chat's line or card at home tells what the robot is at too.
+        self.redeal_lines(&[Use::Chat]) || self.does_chat_show()
     }
 
     // What the chat's line at home says under its name: what the robot is at, else that a hold talks.
@@ -257,9 +256,9 @@ impl Ui {
         self.chat.voice.phase_word().unwrap_or(HOLD_TO_TALK)
     }
 
-    // Whether a hold at home talks to the robot on the chat's card there, the conversation left closed.
-    fn does_card_talk(&self, screen: Screen) -> bool {
-        screen == Screen::Chat && !self.chat.is_muted && self.is_hero(List::Menu(0), 0) && self.is_menu_home()
+    // Whether a hold talks to the robot where it stands, the conversation left closed: at home, in every theme.
+    fn does_home_talk(&self, screen: Screen) -> bool {
+        screen == Screen::Chat && !self.chat.is_muted && self.screen.is_none() && self.tree.path.len() == 1
     }
 
     /// Takes the entries of a day; true if the screen changed.
@@ -645,8 +644,8 @@ impl Ui {
                     self.press_conversation(press_ns);
                 }
             }
-            // On a card at home the robot listens and answers in place; a click on the card opens the conversation.
-            (_, None) if self.does_card_talk(screen) => {
+            // At home the robot listens and answers in place; a click on the chat's line opens the conversation.
+            (_, None) if self.does_home_talk(screen) => {
                 self.chat.bids.push(Bid::Job(Chore::Open));
                 self.press_chat(now_ns);
             }
