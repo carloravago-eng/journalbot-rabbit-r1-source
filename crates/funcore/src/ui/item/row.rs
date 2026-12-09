@@ -5,7 +5,7 @@ use crate::gfx::{Lettering, Surface};
 use crate::ui::field::{cells, cut, paint_field};
 use crate::ui::gauge::{BlockRow, Sweep};
 use crate::ui::kit::{Kit, paint_card};
-use crate::ui::robot::DRAWING;
+use crate::ui::robot::ICON;
 use crate::ui::words::write_palette_name;
 use alloc::string::String;
 
@@ -69,7 +69,7 @@ pub(super) fn paint_row(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item, sty
     let has_robot = item.palette.is_some() && style.is_led;
     if has_robot {
         let robot_side = round(side as f32 * PHI);
-        kit.paint_icon(plate, DRAWING, (left, (height - robot_side) / 2), robot_side, (roles.robot, ground));
+        kit.paint_icon(plate, ICON, (left, (height - robot_side) / 2), robot_side, (roles.robot, ground));
         left += robot_side + ruler.gap;
     }
     let mut right = width - inset;

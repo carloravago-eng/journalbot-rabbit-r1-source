@@ -7,7 +7,7 @@ use crate::domain::uses::Use;
 use crate::domain::voice::Phase;
 use crate::gfx::motion::{Edge, REST_DISTANCE};
 use crate::input::pose;
-use crate::ui::robot::{Activity, News, Reaction, Seat, Sight};
+use crate::ui::robot::{Activity, News, Reaction, Seat, Sight, TURNS};
 use crate::ui::ruler::diagonal;
 use crate::ui::{Action, Ui};
 use core::f32::consts::TAU;
@@ -104,9 +104,9 @@ impl Ui {
         self.robot.notice(offset_x, offset_y, now_ns);
     }
 
-    /// True while the robot stands at home, out of the bar, on a lit screen.
+    /// True while the robot stands at home, out of the bar, on a lit screen, and is one that turns.
     pub fn tilts(&self) -> bool {
-        self.does_robot_live() && self.is_at_home() && self.has_home_seat() && !self.is_dark
+        TURNS && self.does_robot_live() && self.is_at_home() && self.has_home_seat() && !self.is_dark
     }
 
     /// Takes the device's tilt; true if the robot at home turns for it.

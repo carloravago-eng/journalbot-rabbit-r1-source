@@ -18,7 +18,7 @@ use crate::ui::grid::Grid;
 use crate::ui::item::Item;
 use crate::ui::kit::{find_glyph, read_icon};
 use crate::ui::list::stage::Stage;
-use crate::ui::robot::{DRAWING, Sight};
+use crate::ui::robot::{ICON, Sight};
 use crate::ui::view::lines::List;
 use crate::ui::view::rail::Rail;
 use crate::ui::words::{HOLD_TO_TALK, theme_name, write_palette_name};
@@ -142,11 +142,16 @@ const fn extra(node: Node) -> Node {
     if HAS_EXTRAS { node } else { Node { presence: Presence::Never, ..node } }
 }
 
+// Signal and its calls are left out of this firmware: their nodes never show.
+const fn unused(node: Node) -> Node {
+    Node { presence: Presence::Never, ..node }
+}
+
 pub(super) const COST_ICON: &str = icon!("paid");
 pub(super) const POWER_ICON: &str = icon!("bolt");
 const CHAT: Node = leaf(scene::CHAT, icon!("chat"), Use::Chat);
-const SIGNAL: Node = screen(scene::SIGNAL, SIGNAL_ICON, Destination::Signal);
-const CALLS: Node = Node { presence: Presence::Linked, ..screen(scene::CALLS, CALL_ICON, Destination::Calls) };
+const SIGNAL: Node = unused(screen(scene::SIGNAL, SIGNAL_ICON, Destination::Signal));
+const CALLS: Node = unused(Node { presence: Presence::Linked, ..screen(scene::CALLS, CALL_ICON, Destination::Calls) });
 const PHOTO: Node = screen(scene::PHOTO, icon!("camera"), Destination::PhotoCamera);
 const VIDEO: Node = screen(scene::VIDEO, icon!("videocam"), Destination::VideoCamera);
 const PICTURES: Node = screen(scene::PICTURES, icon!("image"), Destination::Pictures);
@@ -186,7 +191,7 @@ const TOOLS: [Node; 6] = [
     setting(scene::NOTES, NOTES_ICON, Setting::Tool(Tool::Notes)),
     setting(scene::NEWS, NEWS_ICON, Setting::Tool(Tool::News)),
     setting(scene::CAMERA, icon!("photo_camera"), Setting::Tool(Tool::Camera)),
-    setting(scene::SIGNAL, SIGNAL_ICON, Setting::Tool(Tool::Signal)),
+    unused(setting(scene::SIGNAL, SIGNAL_ICON, Setting::Tool(Tool::Signal))),
 ];
 pub(super) const MEMORY_ICON: &str = icon!("person_book");
 pub(super) const DAYS_ICON: &str = icon!("calendar_month");
@@ -240,8 +245,8 @@ const BELL_SETTINGS: [Node; 2] = [
 const DRIVE_ICON: &str = icon!("usb");
 const DRIVE_SETTINGS: [Node; 1] = [setting(scene::DRIVE, DRIVE_ICON, Setting::Drive)];
 const FEATURES: [Node; 7] = [
-    menu(Menu::Robot, DRAWING, &ROBOT_SETTINGS),
-    menu(Menu::Signal, SIGNAL_ICON, &SIGNAL_SETTINGS),
+    menu(Menu::Robot, ICON, &ROBOT_SETTINGS),
+    unused(menu(Menu::Signal, SIGNAL_ICON, &SIGNAL_SETTINGS)),
     menu(Menu::Notes, NOTES_ICON, &NOTES_SETTINGS),
     menu(Menu::News, NEWS_ICON, &NEWS_SETTINGS),
     menu(Menu::Web, WEB_ICON, &WEB_SETTINGS),
@@ -263,7 +268,7 @@ const SETTINGS: [Node; 15] = [
     POWER,
     ABOUT,
     Node { presence: Presence::Unlocked, ..screen(scene::DEBUG, icon!("bug_report"), Destination::Debug) },
-    Node { presence: Presence::Never, ..leaf(scene::ROBOT, DRAWING, Use::Robot) },
+    Node { presence: Presence::Never, ..leaf(scene::ROBOT, ICON, Use::Robot) },
 ];
 const CAMERA: Node = menu(Menu::Camera, icon!("photo_camera"), &[PHOTO, VIDEO, PICTURES, VIDEOS]);
 const MIC: [Node; 2] = [AUDIO_NOTE, TRANSLATOR];

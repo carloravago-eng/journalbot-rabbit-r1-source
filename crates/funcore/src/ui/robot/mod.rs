@@ -1,3 +1,5 @@
+mod bars;
+mod dots;
 mod gestures;
 mod look;
 mod parts;
@@ -20,9 +22,19 @@ use gestures::{
     RAPT, READY, RIPPLE, ROUSED, SATED, SCAN, SEEKING, SHAKE, SLEEPING, SLUMP, SPEAKING, STROKE, THINKING, UNHUSH,
     UNPLUGGED, USUAL, WAKE, WARY, WINK, WORRIED,
 };
+use dots::Moment;
 use parts::{Parts, Z_RISE, Z_SIZE};
 
-pub(super) const DRAWING: &str = include_str!("../../../assets/icons/robot.svg");
+// How the robot is drawn: dot-matrix eyes, else a row of bars, else the original robot.
+const AS_DOTS: bool = true;
+const AS_BARS: bool = false;
+/// Whether the robot at home turns as the device tilts: the original robot alone does.
+pub(super) const TURNS: bool = !(AS_DOTS || AS_BARS);
+
+const DRAWING: &str = include_str!("../../../assets/icons/robot.svg");
+const EYES: &str = include_str!("../../../assets/icons/eyes.svg");
+/// The robot's icon in menus and lines: the lit dots of the eyes at rest, or the original robot's head.
+pub(super) const ICON: &str = if AS_DOTS { EYES } else { DRAWING };
 const RESTS_NS: (u64, u64) = (2 * NANOS_PER_SECOND, 5 * NANOS_PER_SECOND);
 const DROWSY_NS: u64 = 45 * NANOS_PER_SECOND;
 const ASLEEP_NS: u64 = 90 * NANOS_PER_SECOND;
@@ -241,6 +253,8 @@ fn to_direction(x: f32, y: f32) -> Option<(f32, f32)> {
 pub enum Piece {
     Tip,
     Body,
+    // The unlit dots behind the eyes.
+    Grid,
 }
 
 #[derive(Clone, Copy)]
@@ -273,6 +287,9 @@ pub struct Robot {
     glow_ns: Option<u64>,
     quiet_ns: u64,
     glow: f32,
+    activity_ns: Option<u64>,
+    wake_ns: Option<u64>,
+    moment: Option<Moment>,
     points: RefCell<Vec<Point>>,
 }
 
@@ -309,6 +326,9 @@ impl Robot {
             glow_ns: None,
             quiet_ns: 0,
             glow: 0.0,
+            activity_ns: None,
+            wake_ns: None,
+            moment: None,
             points,
         }
     }
@@ -359,6 +379,7 @@ impl Robot {
     pub(super) fn set_activity(&mut self, activity: Activity) {
         if core::mem::replace(&mut self.activity, activity) != activity {
             self.is_opening = activity.opening().is_some();
+            self.activity_ns = None;
         }
     }
 
@@ -609,10 +630,36 @@ impl Robot {
         }
         let glow = self.glow_at(now_ns);
         let has_changed = glow != core::mem::replace(&mut self.glow, glow);
-        self.is_moving = is_active || self.look != previous || self.is_glowing(now_ns) || has_changed;
+        let moment = self.moment_at(now_ns);
+        let is_live = moment != core::mem::replace(&mut self.moment, moment);
+        self.is_moving = is_active || self.look != previous || self.is_glowing(now_ns) || has_changed || is_live;
+    }
+
+    // What the dots show by time at `now_ns`, which moves at every refresh while there is one.
+    fn moment_at(&mut self, now_ns: u64) -> Option<Moment> {
+        if !AS_DOTS {
+            return None;
+        }
+        let since = |start_ns: u64| now_ns.saturating_sub(start_ns) as f32 / NANOS_PER_SECOND as f32;
+        self.wake_ns = self.wake_ns.filter(|start_ns| since(*start_ns) < dots::WAKING);
+        if let Some(start_ns) = self.wake_ns {
+            return Some(Moment::Waking(since(start_ns)));
+        }
+        let moment: fn(f32) -> Moment = match self.activity {
+            Activity::Listening => Moment::Listening,
+            Activity::Thinking => Moment::Thinking,
+            Activity::Speaking => Moment::Speaking,
+            _ => {
+                self.activity_ns = None;
+                return None;
+            }
+        };
+        let start_ns = *self.activity_ns.get_or_insert(now_ns);
+        Some(moment(since(start_ns)))
     }
 
     fn start_from(&mut self, look: Look, gesture: &'static Gesture, now_ns: u64) {
+        self.wake_ns = Some(now_ns);
         self.look = look;
         self.news = None;
         self.perform(gesture, now_ns);
@@ -683,14 +730,35 @@ impl Robot {
     }
 
     pub(super) fn points(&self) -> usize {
-        self.parts.points()
+        self.parts.points().max(bars::POINTS).max(dots::POINTS)
     }
 
     pub(super) fn asleep_icon(&self) -> Icon {
         let mut outlines = Vec::new();
         let look = Look::ASLEEP.snore(Z_SNORE);
-        self.parts.outlines(&look, Z_RISE, &mut Vec::new(), |_, outline| outlines.push(outline.to_vec()));
+        self.outlines(&look, None, Z_RISE, &mut Vec::new(), |piece, outline| {
+            if piece != Piece::Grid {
+                outlines.push(outline.to_vec());
+            }
+        });
         Icon::with_contours(outlines)
+    }
+
+    fn outlines(
+        &self,
+        look: &Look,
+        moment: Option<Moment>,
+        z_rise: f32,
+        points: &mut Vec<Point>,
+        visit: impl FnMut(Piece, &[Point]),
+    ) {
+        if AS_DOTS {
+            dots::outlines(self.parts.extent, look, moment, points, visit);
+        } else if AS_BARS {
+            bars::outlines(self.parts.extent, look, points, visit);
+        } else {
+            self.parts.outlines(look, z_rise, points, visit);
+        }
     }
 
     /// Adds the outlines of the pieces `is_wanted` accepts to a mask, drawn into a seat.
@@ -713,7 +781,7 @@ impl Robot {
             (x + offset_x * bend - offset_y * sine, y + offset_x * sine + offset_y * bend)
         };
         let mut points = self.points.borrow_mut();
-        self.parts.outlines(&self.look, self.z_rise, &mut points, |piece, outline| {
+        self.outlines(&self.look, self.moment, self.z_rise, &mut points, |piece, outline| {
             if is_wanted(piece) {
                 mask.outline(outline.iter().map(to_screen));
             }
@@ -721,6 +789,12 @@ impl Robot {
     }
 
     pub(super) fn draw(&self, pen: &mut Pen<'_, '_>, roles: &Roles, seat: &Seat) {
+        if AS_DOTS {
+            // The unlit dots of the grid are left out: only what is lit shows.
+            let eyes = mix_colour(roles.robot, roles.text, self.glow.clamp(0.0, 1.0));
+            pen.cover(roles.robot, roles.background, |mask| self.trace(mask, seat, |piece| piece == Piece::Body));
+            return pen.cover_over(eyes, |mask| self.trace(mask, seat, |piece| piece == Piece::Tip));
+        }
         if self.glow <= 0.0 {
             return pen.cover(roles.robot, roles.background, |mask| self.trace(mask, seat, |_| true));
         }

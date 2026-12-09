@@ -185,7 +185,7 @@ pub struct Ui {
 }
 
 fn tree_glyphs() -> Vec<&'static str> {
-    let mut files = Vec::from([item::CHEVRON, item::DISC, robot::DRAWING, list::MORE]);
+    let mut files = Vec::from([item::CHEVRON, item::DISC, robot::ICON, list::MORE]);
     files.extend(screen::ICONS.iter().flat_map(|icons| icons.iter().copied()));
     files.extend(topics::ICONS.iter().map(|icon| icon.1));
     files.extend(edit::EYE_ICONS);
