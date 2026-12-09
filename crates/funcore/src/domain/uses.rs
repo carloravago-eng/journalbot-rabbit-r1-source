@@ -23,6 +23,8 @@ pub enum Use {
     Open(Destination),
     Robot,
     Chat,
+    // The guided check-in opened.
+    Journal,
     // The conversation's thread forgotten.
     Forget,
 }
@@ -33,6 +35,7 @@ impl Use {
         match self {
             Use::Robot => "robot",
             Use::Chat => "chat",
+            Use::Journal => "journal",
             Use::Forget => "forget",
             Use::Open(destination) => match destination {
                 Destination::PhotoCamera => "photo",

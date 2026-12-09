@@ -41,7 +41,7 @@ const fn is_followed(action: Use) -> bool {
             | Destination::Tunnel
             | Destination::Debug,
         ) => false,
-        Use::Chat | Use::Open(_) => true,
+        Use::Chat | Use::Journal | Use::Open(_) => true,
         Use::Robot | Use::Forget => false,
     }
 }

@@ -123,6 +123,12 @@ impl Ui {
         self.chat.bids.push(Bid::Job(Chore::Open));
     }
 
+    /// Opens the chat the same way, the guided check-in asking its first question once it is ready.
+    pub(super) fn open_chat_for_journal(&mut self) {
+        self.open_chat();
+        self.chat.bids.push(Bid::Job(Chore::Journal));
+    }
+
     /// Takes the mute state and the robot's name; true if the screen changed.
     #[must_use]
     pub fn set_chat_identity(&mut self, is_muted: bool, name: Option<&str>) -> bool {

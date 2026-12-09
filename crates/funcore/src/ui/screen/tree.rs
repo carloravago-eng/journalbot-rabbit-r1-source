@@ -150,6 +150,7 @@ const fn unused(node: Node) -> Node {
 pub(super) const COST_ICON: &str = icon!("paid");
 pub(super) const POWER_ICON: &str = icon!("bolt");
 const CHAT: Node = leaf(scene::CHAT, icon!("chat"), Use::Chat);
+const JOURNAL: Node = leaf(scene::JOURNAL, icon!("edit_note"), Use::Journal);
 const SIGNAL: Node = unused(screen(scene::SIGNAL, SIGNAL_ICON, Destination::Signal));
 const CALLS: Node = unused(Node { presence: Presence::Linked, ..screen(scene::CALLS, CALL_ICON, Destination::Calls) });
 const PHOTO: Node = screen(scene::PHOTO, icon!("camera"), Destination::PhotoCamera);
@@ -273,8 +274,9 @@ const SETTINGS: [Node; 15] = [
 const CAMERA: Node = menu(Menu::Camera, icon!("photo_camera"), &[PHOTO, VIDEO, PICTURES, VIDEOS]);
 const MIC: [Node; 2] = [AUDIO_NOTE, TRANSLATOR];
 
-pub(in crate::ui) const TREE: [Node; 10] = [
+pub(in crate::ui) const TREE: [Node; 11] = [
     CHAT,
+    JOURNAL,
     SIGNAL,
     CALLS,
     CAMERA,
@@ -475,7 +477,7 @@ impl Ui {
                 None
             }
             (Content::Action(action), _) => {
-                if action == Use::Robot || action == Use::Chat {
+                if matches!(action, Use::Robot | Use::Chat | Use::Journal) {
                     self.tree.level_mut().press(false, now_ns);
                 }
                 self.run_action(action, now_ns)
@@ -677,6 +679,7 @@ impl Ui {
                 }
             }
             Use::Chat => self.open_chat(),
+            Use::Journal => self.open_chat_for_journal(),
             Use::Forget => self.forget_thread(now_ns),
             Use::Open(destination) => return self.open_destination(destination),
         }
@@ -872,7 +875,7 @@ impl Ui {
         let tally = self.tally;
         let Use::Open(destination) = action else {
             match action {
-                Use::Chat => text.push_str(HOLD_TO_TALK),
+                Use::Chat | Use::Journal => text.push_str(HOLD_TO_TALK),
                 Use::Forget => text.push_str(FORGET_WORD),
                 Use::Robot | Use::Open(_) => {}
             }
