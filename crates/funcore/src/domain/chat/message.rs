@@ -48,6 +48,13 @@ pub fn to_wake_message(stamp: &str) -> String {
     format!("{stamp} [You have just been switched on for the first time. Nobody has said anything yet: speak first.]")
 }
 
+/// The message that opens the day's guided check-in.
+pub fn to_journal_message(stamp: &str) -> String {
+    format!(
+        "{stamp} [The owner opened the journal. Nobody has said anything yet: begin the check-in with its first question.]"
+    )
+}
+
 /// A message with the photo that goes with it: as the request sends it, and as the thread keeps it, the photo no longer with it.
 pub fn to_shown_messages(message: &str) -> (String, String) {
     let sent = format!("{message} [With this message, a photo the user took with the device's camera.]");
@@ -78,6 +85,10 @@ mod tests {
         assert!(
             to_wake_message(&to_stamp(NOW, None, None))
                 .starts_with("[Friday 16 October 2026, 14:02] [You have just been switched on")
+        );
+        assert!(
+            to_journal_message(&to_stamp(NOW, None, None))
+                .starts_with("[Friday 16 October 2026, 14:02] [The owner opened the journal.")
         );
     }
 

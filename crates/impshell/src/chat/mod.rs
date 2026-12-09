@@ -15,8 +15,8 @@ use r1_funcore::domain::chat::thread::{self, RobotState};
 use r1_funcore::domain::chat::tools::Act;
 use r1_funcore::domain::chat::transcript::{self, Entry};
 use r1_funcore::domain::chat::{
-    NEARLY_FULL_LINE, NO_PARTITION_LINE, WAKE_LINE, previous_day, start_day, to_day_entry, to_fact_entries,
-    to_forgotten_line, to_listed_days,
+    JOURNAL_LINE, NEARLY_FULL_LINE, NO_PARTITION_LINE, WAKE_LINE, previous_day, start_day, to_day_entry,
+    to_fact_entries, to_forgotten_line, to_listed_days,
 };
 use r1_funcore::domain::settings::Settings;
 use r1_funcore::domain::shelf::Shelf;
@@ -81,9 +81,11 @@ impl Robot {
     fn run_chore(shared: &Shared<Robot>, chore: Chore) {
         match chore {
             Chore::Open => shared.open(),
+            Chore::Journal => shared.open_journal(),
             Chore::Hush => {
                 shared.drop_photo();
                 shared.hush();
+                shared.end_journal();
             }
             Chore::Mute(is_muted) => shared.mute(is_muted),
             Chore::PreviousDay(day) => shared.show_previous_day(&day),
@@ -200,6 +202,25 @@ impl Shared<Robot> {
             log!("{WAKE_LINE}");
         }
         self.wake_all();
+    }
+
+    fn is_journaling(&self) -> bool {
+        self.board.lock().job.is_journaling()
+    }
+
+    fn open_journal(&self) {
+        if !self.is_ready() {
+            return self.fail_saving(SaveFault::NoStorage);
+        }
+        let is_starting = self.board.lock().open_journal();
+        if is_starting {
+            log!("{JOURNAL_LINE}");
+        }
+        self.wake_all();
+    }
+
+    fn end_journal(&self) {
+        self.tell(|state| state.end_journal());
     }
 
     fn mute(&self, is_muted: bool) {

@@ -1,0 +1,7 @@
+# The evening check-in
+
+The owner has opened the journal: a short guided check-in about their day, before the conversation goes back to whatever they want to talk about.
+
+Ask 3 or 4 short questions, one at a time, adapted to what you hear rather than read word for word: how the day went overall, the best part, anything that bothered them, anything to remember or do. React to each answer, briefly, before the next question; this is a check-in, not small talk.
+
+Once the last question is answered, or the owner says that is enough, call write_journal with the entry.{ENTRY} Then say in a line or two that it is saved, and go back to being yourself: never come back to the check-in after it.

@@ -1,5 +1,6 @@
 //! The instructions of the model and the voice.
 
+use super::journal;
 use super::memory::Memory;
 use super::onboarding::Plan;
 use super::tools::to_told;
@@ -98,8 +99,15 @@ fn to_recollection(day: &str, text: &str) -> String {
     format!("## {date}\n\n{}", text.trim())
 }
 
-/// The instructions of every turn, with the tools that are on.
-pub fn to_instructions(memory: &Memory, onboarding: Option<&Plan>, days: &[(String, String)], tools: Tools) -> String {
+/// The instructions of every turn, with the tools that are on. `check_in` is the day's existing journal
+/// entry (empty where none is kept yet) while the check-in mode is open, none otherwise.
+pub fn to_instructions(
+    memory: &Memory,
+    onboarding: Option<&Plan>,
+    check_in: Option<&str>,
+    days: &[(String, String)],
+    tools: Tools,
+) -> String {
     let persona = PERSONA
         .trim()
         .replace("{NAME}", &to_name_line(memory))
@@ -108,6 +116,9 @@ pub fn to_instructions(memory: &Memory, onboarding: Option<&Plan>, days: &[(Stri
     let mut text = with_modules(&persona);
     if let Some(plan) = onboarding {
         let _ = write!(text, "\n\n{}", plan.to_instructions());
+    }
+    if let Some(existing) = check_in {
+        let _ = write!(text, "\n\n{}", journal::to_instructions(existing));
     }
     let _ = write!(text, "\n\n# What you remember\n\n{}", memory.to_digest().trim());
     let recollections: Vec<String> = days
@@ -151,18 +162,20 @@ mod tests {
         let plan = Plan::draw(&[3; SEED_BYTES]);
         let mut memory = Memory::default();
         let tools = Tools::default();
-        let first = to_instructions(&memory, Some(&plan), &[], tools);
+        let first = to_instructions(&memory, Some(&plan), None, &[], tools);
         assert!(first.starts_with("You are the robot of an R1, a small pocket device"));
         assert!(first.contains("You have no name yet.") && first.contains("Nothing yet."));
         memory.set_robot_name(Some("Pixel"), None, "d").unwrap();
         memory.set_tones(&["witty".into(), "dry".into()]);
         let days = [("20261016".into(), " Rain. ".into()), ("x".into(), " ".into())];
-        let later = to_instructions(&memory, None, &days, tools);
+        let later = to_instructions(&memory, None, None, &days, tools);
         assert!(later.contains("Your name is Pixel"));
         assert!(later.contains("Tone: the user wants you to sound witty and dry."));
         assert!(later.contains("# The last days\n\n## Friday 16 October 2026\n\nRain."));
         memory.set_robot_name(None, None, "d").unwrap();
-        assert!(to_instructions(&memory, None, &[], tools).contains("You have no name, as the user wished."));
+        assert!(to_instructions(&memory, None, None, &[], tools).contains("You have no name, as the user wished."));
+        let checking_in = to_instructions(&memory, None, Some(""), &[], tools);
+        assert!(checking_in.contains("The owner has opened the journal") && !checking_in.contains("fold what it"));
     }
 
     #[test]
@@ -180,7 +193,7 @@ mod tests {
         assert!(to_tools_text(few).contains("you do not have them now: the web search, the device and Signal."));
         let all = to_tools_text(Tools::default().with(Tool::Signal, true));
         assert!(all.contains("Signal: read_signal") && !all.contains("Switched off"));
-        assert!(!to_instructions(&Memory::default(), None, &[], Tools::default()).contains("{TOOLS}"));
+        assert!(!to_instructions(&Memory::default(), None, None, &[], Tools::default()).contains("{TOOLS}"));
     }
 
     #[test]

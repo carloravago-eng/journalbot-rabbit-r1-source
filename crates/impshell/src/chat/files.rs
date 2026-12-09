@@ -126,3 +126,10 @@ pub(super) fn write_journal(data: &Data, now: &Moment, text: &str) -> bool {
     let result = data.put(CHAT_JOURNAL, &name, journal::to_file(now, text).as_bytes());
     result.inspect_err(|e| log!("chat: the journal entry is not kept: {e}")).is_ok()
 }
+
+// Today's journal entry, its own words alone; empty where none is kept yet.
+pub(super) fn read_journal(data: &Data, now: &Moment) -> String {
+    let file = data.read(CHAT_JOURNAL, &transcript::file_name(&now.to_compact_date()));
+    let file = file.inspect_err(|e| log!("chat: today's journal entry cannot be read: {e}")).ok().flatten();
+    file.map(|file| sheet::body_of(&file)).unwrap_or_default()
+}

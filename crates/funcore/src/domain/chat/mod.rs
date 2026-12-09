@@ -41,6 +41,8 @@ pub const NEARLY_FULL_LINE: &str = "chat: no recording: the data partition is ne
 pub const WAKE_LINE: &str = "chat: the robot wakes for its first conversation";
 /// The log line of a first conversation's end.
 pub const MET_LINE: &str = "chat: the first conversation is over";
+/// The log line of a guided check-in's start.
+pub const JOURNAL_LINE: &str = "chat: the day's check-in begins";
 /// The log line of a thread file rewritten.
 pub const THREAD_MENDED_LINE: &str = "chat: the thread's file held what is no item, and is written anew";
 

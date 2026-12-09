@@ -20,9 +20,10 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// An input of a turn: the robot's first wake, or a message said or typed, with the number of the reply the user cut short for it and the photo that goes with it.
+/// An input of a turn: the robot's first wake, the opening of a guided check-in, or a message said or typed, with the number of the reply the user cut short for it and the photo that goes with it.
 pub enum Input {
     Wake,
+    Journal,
     Message { query: Query, cut_reply: Option<u32>, photo: Option<Shot> },
 }
 
@@ -60,7 +61,9 @@ impl core::fmt::Debug for Lapse {
 pub enum Chore {
     // The days are wanted, and a conversation never held begins.
     Open,
-    // The user left the screen: the voice stops and the photo that waits is let go of.
+    // The owner opened the journal: a guided check-in begins.
+    Journal,
+    // The user left the screen: the voice stops, the photo that waits is let go of, and a check-in ends unsaved.
     Hush,
     Mute(bool),
     // The day before this one, as the wheel reaches the oldest shown.
@@ -165,6 +168,7 @@ struct Speech {
 #[derive(Default)]
 pub struct Turns {
     is_recalling: bool,
+    is_journaling: bool,
     has_look_back_due: bool,
     speeches: Vec<Speech>,
     voice: Option<u32>,
@@ -244,6 +248,11 @@ impl Turns {
         if let Some(store) = store {
             self.store.give(store);
         }
+    }
+
+    /// True while the guided check-in is open.
+    pub fn is_journaling(&self) -> bool {
+        self.is_journaling
     }
 
     /// Marks the instructions for a rebuild, now or as the turn that holds them gives them back.
@@ -419,6 +428,28 @@ impl State {
         is_wake
     }
 
+    /// Opens the guided check-in: the robot asks its first question; true once, where it begins.
+    pub fn open_journal(&mut self) -> bool {
+        let is_starting = !self.job.is_journaling && !self.has_inputs() && !self.is_working;
+        if !core::mem::replace(&mut self.job.is_journaling, true) {
+            self.job.mark_stale();
+        }
+        if is_starting {
+            self.put(Input::Journal);
+            self.phase = Phase::Waking;
+        }
+        is_starting
+    }
+
+    /// Ends the guided check-in, the entry saved or the owner having left the screen; true where it was open.
+    pub fn end_journal(&mut self) -> bool {
+        let was_open = core::mem::take(&mut self.job.is_journaling);
+        if was_open {
+            self.job.mark_stale();
+        }
+        was_open
+    }
+
     /// True once when the past days are due a look while the device is awake.
     pub fn take_look_back(&mut self) -> bool {
         let is_due = self.job.has_look_back_due && self.is_wanted;
@@ -553,6 +584,30 @@ mod tests {
         assert!(!state.set_thinking());
         state.phase = Phase::Failed(Cause::NoKey);
         assert!(!state.set_idle());
+    }
+
+    #[test]
+    fn journal_opens_and_closes_once_marking_stale() {
+        let mut state = State::new(true);
+        let tools = crate::domain::settings::Tools::default();
+        let fresh = || Some(Instructions::new("x".into(), tools, core::time::Duration::ZERO));
+
+        state.job.instructions.give(fresh());
+        assert!(state.open_journal() && state.job.is_journaling());
+        assert_eq!(state.phase, Phase::Waking);
+        assert!(!state.open_journal(), "already open");
+        let held = state.job.instructions.take().expect("not lent yet");
+        assert_eq!(instructions::warm_text(&held, core::time::Duration::ZERO, tools), None, "rebuilt for the check-in");
+
+        let Pickup::Work(inputs, _) = state.pick_up(0) else { panic!("the first question goes") };
+        assert!(matches!(inputs[..], [Input::Journal]));
+        state.is_working = false;
+
+        state.job.instructions.give(fresh());
+        assert!(state.end_journal() && !state.job.is_journaling());
+        assert!(!state.end_journal(), "already closed");
+        let held = state.job.instructions.take().expect("not lent yet");
+        assert_eq!(instructions::warm_text(&held, core::time::Duration::ZERO, tools), None, "rebuilt once left");
     }
 
     #[test]

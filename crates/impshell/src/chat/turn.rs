@@ -128,6 +128,12 @@ impl Shared<Robot> {
                     items.push((user_message(&wake, &[]), None));
                     continue;
                 }
+                Input::Journal => {
+                    self.set_phase(Phase::Waking);
+                    let opened = message::to_journal_message(&message::to_stamp(clock::local(), city, None));
+                    items.push((user_message(&opened, &[]), None));
+                    continue;
+                }
                 Input::Message { query, cut_reply, photo } => {
                     let kind = to_kind(&query);
                     let Some(words) = self.write_message(query, down).filter(|words| has_words(words)) else {
@@ -177,9 +183,10 @@ impl Shared<Robot> {
         }
         let (memory, plan) =
             self.read_store(|store| (store.memory.clone(), store.robot.as_ref().and_then(RobotState::plan)));
-        let today = Moment::from_seconds(clock::local()).to_compact_date();
-        let days = files::read_recall_days(&self.job.data, &today);
-        let text = instructions::to_instructions(&memory, plan.as_ref(), &days, tools);
+        let now = Moment::from_seconds(clock::local());
+        let days = files::read_recall_days(&self.job.data, &now.to_compact_date());
+        let check_in = self.is_journaling().then(|| files::read_journal(&self.job.data, &now));
+        let text = instructions::to_instructions(&memory, plan.as_ref(), check_in.as_deref(), &days, tools);
         instructions.insert(Instructions::new(text, tools, sys::monotonic())).text.clone()
     }
 
@@ -349,6 +356,7 @@ impl Shared<Robot> {
     fn write_journal(&self, text: &str) -> String {
         let now = Moment::from_seconds(clock::local());
         files::write_journal(&self.job.data, &now, text);
+        self.end_journal();
         journal::SAVED.into()
     }
 

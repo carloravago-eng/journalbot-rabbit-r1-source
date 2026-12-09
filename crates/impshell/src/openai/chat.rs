@@ -396,7 +396,13 @@ mod tests {
         let start = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         let instructions = format!(
             "Begun at {start}.\n\n{}",
-            r1_funcore::domain::chat::instructions::to_instructions(&Memory::default(), None, &[], Tools::default())
+            r1_funcore::domain::chat::instructions::to_instructions(
+                &Memory::default(),
+                None,
+                None,
+                &[],
+                Tools::default()
+            )
         );
         let tools = build_tools(None, true, &functions(Tools::default()));
         let mut thread = vec![user_message("[Sunday 25 October 2026, 18:00, typed] Say only: ok.", &[])];
