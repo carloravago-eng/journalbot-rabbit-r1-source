@@ -73,6 +73,15 @@ const EDGE: (f32, f32) = (7.2, 5.2);
 const EDGE_SOFTNESS: f32 = 0.35;
 const EDGE_LEAST: f32 = 0.35;
 const EDGE_GONE: f32 = 0.05;
+// A change between what the dots show: a ring runs out from the middle, or in from the edge when the old picture
+// reached further than the new one, turning each dot it passes over from the old picture to the new; how far it
+// runs in dots, how wide its front is, and how much larger the front's dots.
+/// How long a change between what the dots show takes, in seconds.
+pub(super) const SWAP: f32 = 0.6;
+const SWAP_REACH: f32 = 9.0;
+const SWAP_SQUASH: f32 = 1.3;
+const SWAP_FRONT: f32 = 0.8;
+const SWAP_POP: f32 = 0.35;
 const STEPS: usize = 12;
 /// The points of one dot's outline.
 pub(super) const POINTS: usize = STEPS;
@@ -86,6 +95,40 @@ pub(super) enum Moment {
     Searching(f32),
     // The jelly blob's shape, which its own springs move.
     Speaking(Blob),
+}
+
+/// A change of what the dots show, under way: what they showed before, which way the ring runs, and how far along
+/// it is, from 0 to 1.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) struct Swap {
+    from: Option<Moment>,
+    is_inward: bool,
+    pub(super) share: f32,
+}
+
+/// A change from one picture to another, which ripples in when the old one reached further from the middle.
+pub(super) fn swap(look: &Look, from: Option<Moment>, to: Option<Moment>) -> Swap {
+    Swap { from, is_inward: spread(look, from) > spread(look, to), share: 0.0 }
+}
+
+// How far from the middle a picture's lit dots reach.
+fn spread(look: &Look, moment: Option<Moment>) -> f32 {
+    let mut most: f32 = 0.0;
+    for row in 0..ROWS {
+        for column in 0..COLUMNS {
+            if dot_at(look, moment, column, row) != Dot::Faint {
+                most = most.max(reach((column as f32, row as f32)));
+            }
+        }
+    }
+    most
+}
+
+/// Whether going from one moment to another ripples: waking runs its own ring, and a moment going on is no change.
+pub(super) fn does_swap(from: Option<Moment>, to: Option<Moment>) -> bool {
+    let kind = |moment: Option<Moment>| moment.map(|moment| core::mem::discriminant(&moment));
+    let is_waking = |moment: Option<Moment>| matches!(moment, Some(Moment::Waking(_)));
+    kind(from) != kind(to) && !is_waking(from) && !is_waking(to)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -246,6 +289,25 @@ fn dot_at(look: &Look, moment: Option<Moment>, column: usize, row: usize) -> Dot
     }
 }
 
+// The dot a change under way shows, and how much larger the ring's front makes it.
+fn swapped_at(look: &Look, moment: Option<Moment>, swap: Option<Swap>, (column, row): (usize, usize)) -> (Dot, f32) {
+    let Some(Swap { from, is_inward, share }) = swap else {
+        return (dot_at(look, moment, column, row), 1.0);
+    };
+    let (dx, dy) = (column as f32 - MIDDLE.0, SWAP_SQUASH * (row as f32 - MIDDLE.1));
+    let distance = sqrt(dx * dx + dy * dy);
+    let (front, is_passed) = if is_inward {
+        let front = (1.0 - share) * SWAP_REACH;
+        (front, distance > front)
+    } else {
+        let front = share * SWAP_REACH;
+        (front, distance < front)
+    };
+    let shown = if is_passed { moment } else { from };
+    let near = (1.0 - (distance - front).abs() / SWAP_FRONT).max(0.0);
+    (dot_at(look, shown, column, row), 1.0 + SWAP_POP * near)
+}
+
 // How much of its size a dot keeps at its place in the grid: whole inside the oval's soft edge, none beyond it.
 fn edge_share(column: usize, row: usize) -> f32 {
     let (dx, dy) = ((column as f32 - MIDDLE.0) / EDGE.0, (row as f32 - MIDDLE.1) / EDGE.1);
@@ -264,7 +326,7 @@ fn circle(points: &mut Vec<Point>, (x, y): (f32, f32), radius: f32) {
 pub(super) fn outlines(
     extent: (Point, Point),
     look: &Look,
-    moment: Option<Moment>,
+    (moment, swap): (Option<Moment>, Option<Swap>),
     points: &mut Vec<Point>,
     mut visit: impl FnMut(Piece, &[Point]),
 ) {
@@ -276,7 +338,8 @@ pub(super) fn outlines(
     for row in 0..ROWS {
         for column in 0..COLUMNS {
             let edge = edge_share(column, row);
-            let (piece, share) = match dot_at(look, moment, column, row) {
+            let (dot, pop) = swapped_at(look, moment, swap, (column, row));
+            let (piece, share) = match dot {
                 Dot::Eye => (Piece::Tip, LIT),
                 Dot::Faint => (Piece::Grid, FAINT),
                 Dot::Comet => (Piece::Body, LIT),
@@ -285,7 +348,7 @@ pub(super) fn outlines(
                 Dot::Mouth | Dot::Voice => (Piece::Body, LIT * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
                 Dot::Rippled => (Piece::Body, RIPPLED * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
             };
-            circle(points, (left + column as f32 * space, top + row as f32 * space), share * space);
+            circle(points, (left + column as f32 * space, top + row as f32 * space), share * pop * space);
             visit(piece, points);
         }
     }
@@ -351,6 +414,22 @@ mod tests {
     }
 
     #[test]
+    fn swap_ripples_out_from_middle() {
+        let thinking = Some(Moment::Thinking(0.0));
+        for is_inward in [false, true] {
+            let at = |share| swapped_at(&Look::REST, thinking, Some(Swap { from: None, is_inward, share }), (4, 5)).0;
+            assert_eq!(at(0.0), dot_at(&Look::REST, None, 4, 5), "at first the old picture shows");
+            assert_eq!(at(1.0), dot_at(&Look::REST, thinking, 4, 5), "and by the end the new one");
+            assert_ne!(at(0.0), at(1.0), "which differ there");
+        }
+        let searching = Some(Moment::Searching(0.0));
+        assert!(swap(&Look::REST, searching, None).is_inward, "the wide comet ripples in to the eyes");
+        assert!(!swap(&Look::REST, None, searching).is_inward, "and the eyes ripple out to it");
+        assert!(does_swap(None, thinking) && !does_swap(thinking, Some(Moment::Thinking(1.0))));
+        assert!(!does_swap(Some(Moment::Waking(0.1)), None), "waking runs its own ring");
+    }
+
+    #[test]
     fn edge_is_soft_and_round() {
         assert_eq!(edge_share(7, 5), 1.0, "the middle keeps its whole size");
         assert_eq!([edge_share(0, 0), edge_share(14, 10)], [0.0, 0.0], "the grid's corners show nothing");
@@ -367,7 +446,7 @@ mod tests {
     fn every_dot_drawn_inside() {
         let extent = (Point { x: 0.0, y: 0.0 }, Point { x: 1.0, y: 1.0 });
         let mut dots = 0;
-        outlines(extent, &Look::REST, None, &mut Vec::new(), |_, outline| {
+        outlines(extent, &Look::REST, (None, None), &mut Vec::new(), |_, outline| {
             dots += 1;
             assert_eq!(outline.len(), POINTS);
             assert!(outline.iter().all(|point| (0.0..=1.0).contains(&point.x) && (0.0..=1.0).contains(&point.y)));

@@ -74,6 +74,8 @@ pub(crate) struct Chat {
     has_photo: bool,
     // In focus, the exchange that shows, counted back from the newest.
     focus: usize,
+    // In focus, when the words last came back after the robot heard the user, which fade in from then.
+    pub(in crate::ui) shown_ns: Option<u64>,
 }
 
 // Where each exchange of the days stands, the oldest first: its day, and its first entry and the one after its last. An exchange begins where the user speaks; what stands before that in a day is one of its own.
@@ -99,6 +101,7 @@ impl Chat {
         Chat {
             days: Vec::new(),
             focus: 0,
+            shown_ns: None,
             may_have_older: true,
             has_asked_older: false,
             live: None,
@@ -265,8 +268,12 @@ impl Ui {
     }
 
     fn set_chat_phase(&mut self, phase: Phase, now_ns: u64) -> bool {
+        let was_hearing = self.is_chat_hearing();
         if !self.take_phase(VoiceId::Chat, phase, now_ns) {
             return false;
+        }
+        if was_hearing && !self.is_chat_hearing() {
+            self.chat.shown_ns = Some(now_ns);
         }
         self.relay_chat_live();
         // The chat's line or card at home tells what the robot is at too.
@@ -521,12 +528,18 @@ impl Ui {
         self.look().room.talk == TalkStyle::Focus
     }
 
+    // In focus, while the user holds the button or the robot hears them: the robot stands large in the middle and no
+    // words show.
+    pub(in crate::ui) fn is_chat_hearing(&self) -> bool {
+        self.is_chat_focus() && !self.chat.is_muted && (self.chat.voice.is_talking || self.chat.voice.is_listening())
+    }
+
     // In focus, the one exchange that shows: what the user said and what the robot answered, the newest unless the wheel stepped back; while the user speaks a new one, none, their words coming live.
     fn lay_chat_exchange(&mut self, days: &[(String, Vec<Entry>)], lines: &mut Vec<Line>, top: &mut i32) {
         let exchanges = to_exchanges(days);
         self.chat.focus = self.chat.focus.min(exchanges.len().saturating_sub(1));
         let is_user_live = self.chat.live.as_ref().is_some_and(|entry| matches!(entry.kind, EntryKind::User(_)));
-        if self.chat.focus == 0 && (self.chat.voice.is_listening() || is_user_live) {
+        if self.chat.focus == 0 && (self.is_chat_hearing() || is_user_live) {
             return;
         }
         let Some(&(day, start, end)) =
@@ -597,7 +610,7 @@ impl Ui {
             talk.push(&mut lines, &mut top, LineKind::Robot, Row::gap());
             talk.push(&mut lines, &mut top, LineKind::Aside, Row::plain(String::from(ATTACHED), true));
         }
-        let is_heard = live.as_ref().is_some_and(|entry| has_words(&entry.text));
+        let is_heard = live.as_ref().is_some_and(|entry| has_words(&entry.text)) && !self.is_chat_hearing();
         if let Some(entry) = live.as_ref().filter(|_| is_heard) {
             self.lay_chat_entry(entry, &mut lines, &mut top);
         }
@@ -834,6 +847,9 @@ impl Ui {
         }
         self.chat.voice.is_talking = true;
         self.chat.bids.push(Bid::Listen);
+        if self.is_chat_focus() {
+            self.lay_chat();
+        }
     }
 
     pub(super) fn release_chat(&mut self) {

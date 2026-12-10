@@ -17,7 +17,7 @@ use crate::gfx::pen::Pen;
 use crate::ui::kit::mix_colour;
 use alloc::vec::Vec;
 use core::cell::RefCell;
-use dots::Moment;
+use dots::{Moment, Swap};
 use gestures::{
     ACTION, ADMIRE, AHEM, BLINK, BOOPED, CALM, CHEER, DROWSY, FALL_ASLEEP, FILMING, FIRST_LIGHT, FLASH, GLANCE_HOLD_MS,
     GREET, Gesture, HARKING, HUSH, IDLE, LIFTED, MUSING, NOD, PAINTING, PEEK, PEEK_ASIDE, PERK, PLUGGED, POKED, PROUD,
@@ -293,6 +293,7 @@ pub struct Robot {
     jelly: Jelly,
     wake_ns: Option<u64>,
     moment: Option<Moment>,
+    swap: Option<(Swap, u64)>,
     points: RefCell<Vec<Point>>,
 }
 
@@ -333,6 +334,7 @@ impl Robot {
             jelly: Jelly::new(),
             wake_ns: None,
             moment: None,
+            swap: None,
             points,
         }
     }
@@ -635,7 +637,9 @@ impl Robot {
         let glow = self.glow_at(now_ns);
         let has_changed = glow != core::mem::replace(&mut self.glow, glow);
         let moment = self.moment_at(now_ns);
-        let is_live = moment != core::mem::replace(&mut self.moment, moment);
+        let was_swapping = self.swap.is_some();
+        self.swap_to(moment, now_ns);
+        let is_live = moment != core::mem::replace(&mut self.moment, moment) || was_swapping;
         self.is_moving = is_active || self.look != previous || self.is_glowing(now_ns) || has_changed || is_live;
     }
 
@@ -667,6 +671,19 @@ impl Robot {
                 return None;
             }
         })
+    }
+
+    // Starts a change when the dots move on to something else, from what they show now, and moves one on; the ring
+    // runs in or out by which picture reaches further.
+    fn swap_to(&mut self, moment: Option<Moment>, now_ns: u64) {
+        if dots::does_swap(self.moment, moment) {
+            self.swap = Some((dots::swap(&self.look, self.moment, moment), now_ns));
+        }
+        let since = |start_ns: u64| now_ns.saturating_sub(start_ns) as f32 / NANOS_PER_SECOND as f32;
+        self.swap = self.swap.filter(|(_, start_ns)| since(*start_ns) < dots::SWAP);
+        if let Some((swap, start_ns)) = &mut self.swap {
+            swap.share = since(*start_ns) / dots::SWAP;
+        }
     }
 
     fn start_from(&mut self, look: Look, gesture: &'static Gesture, now_ns: u64) {
@@ -747,7 +764,7 @@ impl Robot {
     pub(super) fn asleep_icon(&self) -> Icon {
         let mut outlines = Vec::new();
         let look = Look::ASLEEP.snore(Z_SNORE);
-        self.outlines(&look, None, Z_RISE, &mut Vec::new(), |piece, outline| {
+        self.outlines(&look, (None, None), Z_RISE, &mut Vec::new(), |piece, outline| {
             if piece != Piece::Grid {
                 outlines.push(outline.to_vec());
             }
@@ -758,7 +775,7 @@ impl Robot {
     fn outlines(
         &self,
         look: &Look,
-        moment: Option<Moment>,
+        moment: (Option<Moment>, Option<Swap>),
         z_rise: f32,
         points: &mut Vec<Point>,
         visit: impl FnMut(Piece, &[Point]),
@@ -792,7 +809,8 @@ impl Robot {
             (x + offset_x * bend - offset_y * sine, y + offset_x * sine + offset_y * bend)
         };
         let mut points = self.points.borrow_mut();
-        self.outlines(&self.look, self.moment, self.z_rise, &mut points, |piece, outline| {
+        let swap = self.swap.map(|(swap, _)| swap);
+        self.outlines(&self.look, (self.moment, swap), self.z_rise, &mut points, |piece, outline| {
             if is_wanted(piece) {
                 mask.outline(outline.iter().map(to_screen));
             }

@@ -19,8 +19,10 @@ use crate::ui::textroom::{
 
 // The share of its home size the robot keeps at the conversation's foot.
 const FOOT_SHARE: f32 = 0.5;
-// How many lines of the large writing deep the words fade toward the room's edges in focus.
+// How many lines of the large writing deep the words fade toward the room's edges in focus, and how long they take to
+// fade in as they come back after the robot heard the user.
 const FADE_LINES: i32 = 2;
+const FADE_IN_NS: u64 = 500_000_000;
 
 // A room of text, by the screen it fills.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -83,6 +85,13 @@ impl Ui {
         self.look().room.talk == TalkStyle::Focus
     }
 
+    // How far up the words of the conversation are drawn into the bar's place, which focus leaves empty: the room is
+    // laid out under the bar as every room is, and shown that much higher, as deep again at its foot.
+    fn chat_lift_as(&self, is_muted: bool) -> i32 {
+        let is_lifted = !is_muted && self.has_robot_head() && self.is_head_at_foot();
+        if is_lifted { self.ruler.bar() - self.ruler.gap } else { 0 }
+    }
+
     pub(in crate::ui) fn reflow_speakers(&mut self) {
         if self.does_name_speakers() {
             self.lay_chat();
@@ -112,7 +121,7 @@ impl Ui {
             (true, _) => self.chat_band_top(),
             (false, Some(disc)) => disc.y - self.ruler.gap,
             (false, None) if self.is_chat_robot_large() && self.is_head_at_foot() => {
-                round(self.chat_seat().y) - self.ruler.gap
+                round(self.chat_seat().y) - self.ruler.gap + self.chat_lift_as(false)
             }
             (false, None) if self.is_chat_robot_large() => self.chat_foot_top() - self.ruler.gap,
             (false, None) => room.bottom(),
@@ -127,9 +136,16 @@ impl Ui {
     pub(in crate::ui) fn chat_seat(&self) -> Seat {
         let seat = self.seat_in_square((self.ruler.width - self.ruler.home_side()) / 2, 0);
         if self.is_head_at_foot() {
-            let (width, height) = (seat.width * FOOT_SHARE, seat.height * FOOT_SHARE);
+            // While it hears the user it stands at its whole size in the middle, then sinks back to the foot.
+            let is_hearing = self.is_chat_hearing();
+            let share = if is_hearing { 1.0 } else { FOOT_SHARE };
+            let (width, height) = (seat.width * share, seat.height * share);
             let x = (self.ruler.width as f32 - width) / 2.0;
-            let y = (self.ruler.height - self.ruler.gap) as f32 - height;
+            let y = if is_hearing {
+                (self.ruler.height as f32 - height) / 2.0
+            } else {
+                (self.ruler.height - self.ruler.gap) as f32 - height
+            };
             return Seat { x, y, width, height, ..seat };
         }
         Seat { x: (self.ruler.width as f32 - seat.width) / 2.0, y: 2.0 * self.ruler.gap as f32, ..seat }
@@ -159,8 +175,14 @@ impl Ui {
         band_aim(&self.ruler, &self.chat.keys, self.keys_up() == Some(KeyboardId::Chat))
     }
 
+    // In focus a page that leaves room over it stands in the middle of the room, not at its top or foot.
     fn chat_aim_as(&self, is_muted: bool) -> f32 {
-        self.room_aim(self.chat_height_as(is_muted), self.chat_room_as(is_muted), self.chat.room.at)
+        let (height, room) = (self.chat_height_as(is_muted), self.chat_room_as(is_muted));
+        let free = room.h - height;
+        if !is_muted && free > 0 && self.is_head_at_foot() {
+            return (-free / 2) as f32;
+        }
+        self.room_aim(height, room, self.chat.room.at)
     }
 
     pub(in crate::ui) fn chat_offset(&self) -> i32 {
@@ -598,9 +620,11 @@ impl Ui {
 
     // In focus the words dim toward the room's top and foot where more of them stands beyond that edge, as a dial's
     // lines dim away from its band.
-    fn fade_chat_edges(&self, pen: &mut Pen<'_, '_>, room: Rect) {
+    fn fade_chat_edges(&self, pen: &mut Pen<'_, '_>, (room, lift): (Rect, i32), now_ns: u64) {
+        let since = |shown_ns: u64| now_ns.saturating_sub(shown_ns) as f32 / FADE_IN_NS as f32;
+        let arrival = self.chat.shown_ns.map_or(1.0, |shown_ns| since(shown_ns).min(1.0));
         let (talk, lines, offset) = (self.talk_form(), &self.chat.lines, self.chat_offset());
-        let place = |line: &Line| self.ruler.bar() + line.top - offset;
+        let place = |line: &Line| self.ruler.bar() + line.top - offset - lift;
         let is_more_over = lines.first().is_some_and(|line| place(line) < room.y);
         let is_more_under = lines.last().is_some_and(|line| place(line) + talk.line_height(line) > room.bottom());
         let zone = FADE_LINES * self.ruler.large();
@@ -613,8 +637,10 @@ impl Ui {
             let over = if is_more_over { centre - room.y } else { i32::MAX };
             let under = if is_more_under { room.bottom() - centre } else { i32::MAX };
             let reach = over.min(under);
-            if reach < zone {
-                talk.draw_faded(pen, line, (room, y), reach.max(0) as f32 / zone as f32);
+            let edge = if reach < zone { reach.max(0) as f32 / zone as f32 } else { 1.0 };
+            let share = edge.min(arrival);
+            if share < 1.0 {
+                talk.draw_faded(pen, line, (room, y), share);
             }
         }
     }
@@ -624,21 +650,25 @@ impl Ui {
         pen: &mut Pen<'_, '_>,
         (name, words): (&str, &BarWords<'_>),
         (caption, hint): (&str, &str),
+        now_ns: u64,
     ) {
-        let (ruler, roles) = (&self.ruler, self.roles);
-        self.chat.room.plate.as_room().draw(pen, ruler.room());
+        let (ruler, roles, lift) = (&self.ruler, self.roles, self.chat_lift_as(self.chat.is_muted));
+        let room = ruler.room();
+        self.chat.room.plate.as_room().draw(pen, Rect::new(room.x, room.y - lift, room.w, room.h));
+        let visible = self.chat_visible_room();
+        // In focus no bar stands over the words, which rise into its place, and they stop over the robot at their foot.
+        if lift > 0 && self.is_chat_robot_large() {
+            let shown = Rect::new(visible.x, visible.y - lift, visible.w, visible.h);
+            pen.fill(Rect::new(0, 0, ruler.width, shown.y), roles.background);
+            self.fade_chat_edges(pen, (shown, lift), now_ns);
+            let foot = shown.bottom();
+            return pen.fill(Rect::new(0, foot, ruler.width, ruler.height - foot), roles.background);
+        }
         self.draw_meter(pen);
         self.draw_chat_cursor(pen);
         self.draw_scroll_mark(pen);
         self.draw_band(pen, KeyboardId::Chat, self.chat.band.at);
-        let visible = self.chat_visible_room();
         pen.fill(Rect::new(0, 0, ruler.width, visible.y.max(ruler.bar())), roles.background);
-        // In focus no bar stands over the words, and the words stop over the robot at their foot.
-        if self.is_chat_robot_large() && self.is_head_at_foot() {
-            self.fade_chat_edges(pen, visible);
-            let foot = visible.bottom();
-            return pen.fill(Rect::new(0, foot, ruler.width, ruler.height - foot), roles.background);
-        }
         if !self.chat.is_muted {
             self.draw_disc(pen, self.chat.voice.is_talking);
         }

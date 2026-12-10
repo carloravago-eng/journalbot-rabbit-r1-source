@@ -383,7 +383,7 @@ impl Ui {
                 self.draw_lines(pen, List::Call, self.cut_title(name), &words);
                 self.draw_meter(pen);
             }
-            View::Chat { name, words, caption, hint } => self.draw_chat(pen, (name, &words), (caption, hint)),
+            View::Chat { name, words, caption, hint } => self.draw_chat(pen, (name, &words), (caption, hint), now_ns),
             View::Password { name, words, keys, is_shown } => self.draw_password(pen, (name, &words), keys, is_shown),
             View::Window { words, content } => {
                 self.draw_window(pen, &words, |ui, pen| ui.draw_window_content(pen, content));
