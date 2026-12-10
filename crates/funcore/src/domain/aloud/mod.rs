@@ -58,6 +58,8 @@ pub enum ReadingSource {
     Signal,
     // The page the browser shows.
     Web,
+    // What the robot says of a card drawn in King's Cup.
+    Game,
 }
 
 impl ReadingSource {
@@ -76,7 +78,9 @@ impl ReadingSource {
             ReadingSource::Text(Shelf::Talks) => Kind::TalkReading,
             ReadingSource::Text(Shelf::News) => Kind::NewsReading,
             // Never read aloud; the conversation's own, as its replies are.
-            ReadingSource::Text(Shelf::Facts | Shelf::Days | Shelf::Journal) | ReadingSource::Reply => Kind::Chat,
+            ReadingSource::Text(Shelf::Facts | Shelf::Days | Shelf::Journal)
+            | ReadingSource::Reply
+            | ReadingSource::Game => Kind::Chat,
             ReadingSource::Signal => Kind::SignalReading,
             ReadingSource::Web => Kind::WebReading,
         }
@@ -98,6 +102,7 @@ mod tests {
             (ReadingSource::Reply, Kind::Chat),
             (ReadingSource::Signal, Kind::SignalReading),
             (ReadingSource::Web, Kind::WebReading),
+            (ReadingSource::Game, Kind::Chat),
         ];
         for (source, kind) in table {
             assert_eq!(source.ledger_kind(), kind);

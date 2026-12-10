@@ -18,6 +18,7 @@ pub mod dialogue;
 pub mod flash;
 pub mod gallery;
 pub mod keeper;
+pub(crate) mod kings_cup;
 pub mod magic;
 pub mod memos;
 pub mod news;

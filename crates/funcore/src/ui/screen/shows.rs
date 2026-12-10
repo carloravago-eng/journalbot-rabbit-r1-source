@@ -64,6 +64,7 @@ impl Ui {
             Screen::Ring => Scene::Ring,
             Screen::Rundowns => Scene::Rundowns,
             Screen::Rundown => Scene::Rundown,
+            Screen::KingsCup => Scene::KingsCup,
             Screen::Key => self.keying.scene(),
             Screen::Safe => Scene::Safe(self.safe.scene_step()),
         }
@@ -145,6 +146,7 @@ impl Ui {
             Screen::Ring => self.view_ring(),
             Screen::Rundowns => self.view_rundowns(word, now_ns),
             Screen::Rundown => self.view_rundown(),
+            Screen::KingsCup => self.view_kings_cup(word),
             Screen::Key => self.view_key(),
             Screen::Safe => self.view_safe(),
         }

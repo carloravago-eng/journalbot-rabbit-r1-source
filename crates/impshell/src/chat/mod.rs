@@ -350,6 +350,11 @@ impl Part<Robot> {
         self.shared.board.lock().job.settings = settings;
     }
 
+    /// Takes what the screen that shows tells the model of where the user is.
+    pub fn set_note(&self, note: Option<&'static str>) {
+        self.shared.board.lock().job.note = note;
+    }
+
     /// True while a turn or a settling needs the network.
     pub fn is_owing(&self) -> bool {
         self.shared.board.lock().is_owing()

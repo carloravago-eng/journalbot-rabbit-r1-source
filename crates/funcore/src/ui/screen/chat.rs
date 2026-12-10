@@ -357,6 +357,7 @@ impl Ui {
             | Act::Forget(_)
             | Act::Draft(..)
             | Act::Rundowns(_)
+            | Act::KingsCup(_)
                 if is_held =>
             {
                 None
@@ -367,6 +368,11 @@ impl Ui {
             Act::Rundowns(words) => {
                 let action = self.reach(&|content| content.runs(Use::Open(Destination::Rundowns)), true, now_ns);
                 self.ask_rundowns(words.0);
+                action
+            }
+            Act::KingsCup(words) => {
+                let action = self.reach(&|content| content.runs(Use::Open(Destination::KingsCup)), true, now_ns);
+                self.start_kings_cup(&words.0, now_ns);
                 action
             }
             Act::Change(setting, value) => self.change_setting(setting, value, is_held, now_ns),
@@ -709,6 +715,11 @@ impl Ui {
             (Screen::Conversation, None) => self.signal.bids.push(Bid::Overhear),
             (_, None) => self.chat.bids.push(Bid::Overhear),
         }
+    }
+
+    /// The screen a hold or a photo for the robot opened the conversation over, while it shows.
+    pub(super) fn chat_opened_over(&self) -> Option<Screen> {
+        self.chat.opened_from.filter(|_| self.does_chat_show())
     }
 
     // Opens the conversation over what shows, which going back returns to, the rail on its line; the one the rail opened is entered.

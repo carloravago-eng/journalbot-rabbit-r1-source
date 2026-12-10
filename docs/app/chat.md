@@ -18,7 +18,7 @@ The robot holds one continuous conversation with the device's owner. It answers 
 4. **Request.** Over the WebSocket (`response_create` in `r1_funcore::openai::chat::request`), unless the month's cost is at the owner's limit ([OpenAI](openai.md#spending-limit)). It carries: the robot's model and effort (`Task::Chat`), verbosity and instructions (below); as `input`, the items new since the socket's last response; the tools; `include` of `reasoning.encrypted_content` and `web_search_call.action.sources`; `context_management` with compaction at 200,000 tokens; `prompt_cache_options` with mode `implicit` and ttl `12h`, so OpenAI keeps the prompt cached for at least 12 hours; `store` false. The tools are web search while the web tool is on (`search_context_size` `high`, `return_token_budget` `unlimited`, `external_web_access`, and an approximate `user_location` when the place service has one) and the functions of the tools that are on (`tools::functions`), always in the same order so the prompt cache holds. Each round of a turn takes the tools as they are when it begins.
 5. **Response.** Text shows as it streams in; a search shows `SEARCHING`. The marks the model cites pages by (U+E200 `cite` U+E202 `turn0search4` U+E201), which no font draws, are taken out of what shows, what the day file keeps and what is said, each with the blanks before it; one still coming shows nothing until it closes (`strip_citations` in `r1_funcore::openai::output`). The reply is split into passages for the voice: the first sentence first that ends at least 40 bytes in (`FIRST_BYTES`; ended by `.`, `!`, `?` or `…` after a word of at least two letters and before a space), then line by line, without citations, URLs or Markdown marks (`r1_funcore::domain::chat::passage`, `r1_funcore::domain::paper::markdown`).
 6. **Storage.** Every output item goes into the thread, encrypted reasoning included. The day file gets the searches, the reply and the cited pages; the ledger gets the cost. Every function call gets an output: what a call has the turn do, and its answer and act where they need no reading, is `calls::to_step`. Another request follows if the model waits for a call's output (`search_memory`, `read_device`, `forget`, `set_reminder`, `cancel_reminder`, `read_signal`, `draft_signal`, an unknown function or one of a tool that is off), or if a response with function calls has no text (`continues_turn`).
-7. **End.** What `use_device`, `change_setting`, `change_rundowns`, `forget` and `draft_signal` asked runs after the turn (`Ui::do_act`); what `set_reminder` and `cancel_reminder` asked is done as they are answered. The bar shows `HOLD TO TALK` again, or why the turn failed.
+7. **End.** What `use_device`, `change_setting`, `change_rundowns`, `start_kings_cup`, `forget` and `draft_signal` asked runs after the turn (`Ui::do_act`); what `set_reminder` and `cancel_reminder` asked is done as they are answered. The bar shows `HOLD TO TALK` again, or why the turn failed.
 
 A message that arrives during a turn waits for it. A response in progress is not cancelled, since it is billed anyway and its usage arrives only at the end; its voice stops and its text is kept. A turn fails after 120 s without data from the service (`models::TIMEOUT`).
 
@@ -70,7 +70,7 @@ What the robot may use beyond its memory, each switched on or off under `FEATURE
 | Tool | Word | Gives |
 |---|---|---|
 | `WEB SEARCH` | `web` | the web search |
-| `DEVICE` | `device` | `use_device`, `change_setting`, `set_reminder`, `cancel_reminder`, `change_rundowns`; `read_device` of the battery, the bell, the cost, the about screen and the settings |
+| `DEVICE` | `device` | `use_device`, `change_setting`, `set_reminder`, `cancel_reminder`, `change_rundowns`, `start_kings_cup`; `read_device` of the battery, the bell, the cost, the about screen and the settings |
 | `NOTES` | `notes` | `read_device` of the notes and translations; `search_memory` over them |
 | `NEWS` | `news` | `read_device` of the editions |
 | `CAMERA` | `camera` | the photos the owner shows it ([Photos](#photos)) |
@@ -78,7 +78,7 @@ What the robot may use beyond its memory, each switched on or off under `FEATURE
 
 ## Functions
 
-Every function is `strict`. The memory's come first, then `read_device` while a tool it reads is on, then `use_device`, `change_setting`, `set_reminder`, `cancel_reminder` and `change_rundowns` while the device tool is on, then Signal's.
+Every function is `strict`. The memory's come first, then `read_device` while a tool it reads is on, then `use_device`, `change_setting`, `set_reminder`, `cancel_reminder`, `change_rundowns` and `start_kings_cup` while the device tool is on, then Signal's.
 
 | Function | Does | Model waits for output |
 |---|---|---|

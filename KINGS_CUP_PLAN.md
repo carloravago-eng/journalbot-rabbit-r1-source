@@ -37,7 +37,7 @@ one home for each concept, extend what exists before adding beside it. Build it 
 | 10 | CATEGORIES: pick a category, go round, first stuck drinks | yes |
 | J | MAKE A RULE: it stands at the foot for the rest of the game | yes |
 | Q | QUESTIONS: ask only questions, first to answer normally drinks | yes |
-| K | KING: pour into the cup; the fourth king drinks it all and ends the game, `DRINK THE CUP` | yes |
+| K | KING: pour into the cup; the fourth king drinks it all, `DRINK THE CUP`, and play goes on to the last card | yes |
 
 ## The screen
 
@@ -46,7 +46,7 @@ one home for each concept, extend what exists before adding beside it. Build it 
 - **Picking: a hand fan.** The face-down cards fanned along the bottom, Kit backs (dark, rounded, accent rim and a
   crown). The wheel slides along the fan; the chosen card lifts. A click picks it.
 - **Reveal: fly up, flip mid-air.** The picked card lifts out of the fan and flies to the middle, growing and
-  turning over on the way (about 0.6 s). Its face: rank and suit in the corner, a large suit in the middle, the
+  turning over on the way (about 0.6 s). Its face: rank in the corner, a large suit in the middle, the
   rule's name under it, red suits in red. The rule's sentence fades in under the card, then `CLICK FOR JAY'S TURN`.
 - While the picked card shows, the rest of the fan fades out and sinks a little (about 0.4 s), leaving the card
   alone; a click goes to the next turn, and the fan and `PICK A CARD` fade back in (about 0.35 s).
@@ -76,6 +76,16 @@ the game), booked under its own kind in the cost screen.
   someone they name; wrong, `WRONG`, the right answer shown, the robot slumps and the player drinks. For a dare,
   `NAILED IT` or `CHICKEN!`, the robot winking while the dare stands.
 - Needs the network and the OpenAI key; without them a 3 falls back to the classic rule, ME: you drink.
+
+## Round 1, built
+
+The game and its screen, with numbered players (`PLAYER 1` ...) chosen 2 to 12 by the wheel: the deck, turns, kings,
+mates and the jack's rule in `domain/kings_cup.rs`; the hand, the flight and the faces in `ui/view/cups.rs`. The 3 is
+the classic ME until round 3. 
+## Round 2, built
+
+Names by the conversation (`start_kings_cup`, a hold on the game's screen talks to the robot), each card read aloud
+(`ReadingSource::Game`, booked as the conversation's). Next: round 3 (the bot's question).
 
 ## Order of work
 

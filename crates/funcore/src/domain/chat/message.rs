@@ -43,6 +43,17 @@ pub fn to_message(stamp: &str, heard: Option<&str>, words: &str) -> String {
     }
 }
 
+/// What a message said while King's Cup shows tells the model.
+pub(crate) const KINGS_CUP_NOTE: &str = "[The user is playing King's Cup, the drinking game, on the device right now. Any names they say are the players, in the order they sit: call start_kings_cup with them at once, without asking which game or whether they are sure. When they ask for a new game, call it again with the same players.]";
+
+/// A message with what the screen that showed tells of where the user was, where it tells anything.
+pub fn with_note(message: String, note: Option<&str>) -> String {
+    match note {
+        Some(note) => format!("{message} {note}"),
+        None => message,
+    }
+}
+
 /// The message of the robot's first wake.
 pub fn to_wake_message(stamp: &str) -> String {
     format!("{stamp} [You have just been switched on for the first time. Nobody has said anything yet: speak first.]")
@@ -67,6 +78,15 @@ mod tests {
     use super::*;
 
     const NOW: u64 = 1_792_159_320;
+
+    #[test]
+    fn note_follows_message() {
+        assert_eq!(
+            with_note(String::from("[x] Carlo and Mia."), Some(KINGS_CUP_NOTE)),
+            format!("[x] Carlo and Mia. {KINGS_CUP_NOTE}")
+        );
+        assert_eq!(with_note(String::from("[x] Hi."), None), "[x] Hi.");
+    }
 
     #[test]
     fn stamp_and_message() {

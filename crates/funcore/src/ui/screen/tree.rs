@@ -172,6 +172,7 @@ const COLORS: Node = screen(scene::COLORS, icon!("palette"), Destination::Colour
 const CLOCK: Node = screen(scene::CLOCK, icon!("schedule"), Destination::Clock);
 const BELL_ICON: &str = icon!("notifications");
 const BELL: Node = screen(scene::BELL, BELL_ICON, Destination::Bell);
+const KINGS_CUP: Node = screen(scene::KINGS_CUP, icon!("playing_cards"), Destination::KingsCup);
 const PASSPHRASE: Node = screen(scene::PASSPHRASE, icon!("lock"), Destination::Passphrase);
 const COST: Node = screen(scene::COST, COST_ICON, Destination::Cost);
 const POWER: Node = screen(scene::POWER, POWER_ICON, Destination::Power);
@@ -278,7 +279,7 @@ const SETTINGS: [Node; 15] = [
 const CAMERA: Node = menu(Menu::Camera, icon!("photo_camera"), &[PHOTO, VIDEO, PICTURES, VIDEOS]);
 const MIC: [Node; 2] = [AUDIO_NOTE, TRANSLATOR];
 
-pub(in crate::ui) const TREE: [Node; 11] = [
+pub(in crate::ui) const TREE: [Node; 12] = [
     CHAT,
     JOURNAL,
     SIGNAL,
@@ -288,6 +289,7 @@ pub(in crate::ui) const TREE: [Node; 11] = [
     NEWS,
     WEB,
     BELL,
+    KINGS_CUP,
     POKEDEX,
     menu(Menu::Settings, icon!("settings"), &SETTINGS),
 ];
@@ -721,6 +723,7 @@ impl Ui {
             Destination::Memory => self.open_memos(Shelf::Facts),
             Destination::Days => self.open_memos(Shelf::Days),
             Destination::Journal => self.open_memos(Shelf::Journal),
+            Destination::KingsCup => self.open_kings_cup(),
         }
         None
     }

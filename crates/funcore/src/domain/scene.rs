@@ -36,6 +36,7 @@ pub(crate) const THEMES: &str = "THEMES";
 pub(crate) const COLORS: &str = "COLORS";
 pub(crate) const CLOCK: &str = "CLOCK";
 pub(crate) const BELL: &str = "BELL";
+pub(crate) const KINGS_CUP: &str = "KING'S CUP";
 pub(crate) const PASSPHRASE: &str = "PASSPHRASE";
 pub(super) const USB_DRIVE: &str = "USB DRIVE";
 pub(crate) const DRIVE: &str = "DRIVE";
@@ -191,6 +192,7 @@ pub enum Scene {
     Ring,
     Rundowns,
     Rundown,
+    KingsCup,
     Key(KeyStep),
     Tunnel(KeyStep),
     Safe(SafeStep),
@@ -268,6 +270,7 @@ impl Scene {
             Scene::Ring => (BELL, "RINGS"),
             Scene::Rundowns => (RUNDOWNS, ""),
             Scene::Rundown => (RUNDOWNS, "ENTRY"),
+            Scene::KingsCup => (KINGS_CUP, ""),
             Scene::Key(step) => ("KEY", step.to_word()),
             Scene::Tunnel(step) => (TUNNEL, step.to_word()),
             Scene::Safe(step) => ("SAFE", step.to_word()),
@@ -340,6 +343,7 @@ mod tests {
             (Scene::Ring, ("BELL", "RINGS")),
             (Scene::Rundowns, ("RUNDOWNS", "")),
             (Scene::Rundown, ("RUNDOWNS", "ENTRY")),
+            (Scene::KingsCup, ("KING'S CUP", "")),
         ];
         for (scene, words) in table {
             assert_eq!(scene.to_words(), words, "{scene:?}");

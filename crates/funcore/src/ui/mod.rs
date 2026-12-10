@@ -137,6 +137,7 @@ pub struct Ui {
     cost: screen::cost::Cost,
     power: screen::power::Battery,
     about: screen::about::About,
+    kings_cup: screen::kings_cup::KingsCup,
     is_unlocked: bool,
     uses: Vec<Use>,
     debug: screen::debug::Debugging,
@@ -271,6 +272,7 @@ impl Ui {
             cost: screen::cost::Cost::new(),
             power: screen::power::Battery::new(),
             about: screen::about::About::new(),
+            kings_cup: screen::kings_cup::KingsCup::new(),
             is_unlocked: false,
             uses: Vec::new(),
             debug: screen::debug::Debugging::new(facts),
@@ -574,6 +576,7 @@ impl Ui {
             || self.passage.is_some()
             || self.ticking.is_moving()
             || self.does_corner_ripple()
+            || self.does_cup_move()
     }
 
     /// True while frames are heavy to draw.

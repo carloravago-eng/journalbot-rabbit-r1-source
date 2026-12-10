@@ -27,6 +27,9 @@ impl Aloud {
 impl Ui {
     // What a touch on the robot reads aloud on the screen that shows, with the block at the top of its room: a rundown or a summary the reader shows, or the browser's page.
     fn aloud_script(&self) -> Option<(ReadingSource, &str, usize)> {
+        if let Some(text) = self.kings_cup_script() {
+            return Some((ReadingSource::Game, text, 0));
+        }
         if let Some((text, block)) = self.web_script() {
             return Some((ReadingSource::Web, text, block));
         }
@@ -71,6 +74,15 @@ impl Ui {
         } else if let Some(start_block) = self.aloud_script().map(|script| script.2) {
             self.aloud.round.begin();
             (self.aloud.is_held, self.aloud.start_block, self.aloud.phase) = (false, start_block, Phase::Connecting);
+        }
+    }
+
+    // Reads what the screen holds from its start, in the place of what was read before: King's Cup's card as it is
+    // picked.
+    pub(super) fn read_aloud_anew(&mut self) {
+        if self.does_read_aloud() {
+            self.aloud.round.begin();
+            (self.aloud.is_held, self.aloud.start_block, self.aloud.phase) = (false, 0, Phase::Connecting);
         }
     }
 

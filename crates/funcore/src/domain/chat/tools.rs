@@ -23,6 +23,7 @@ const READ_NOTES: &str = "notes and translations list the user's audio notes and
 const READ_NEWS: &str = "news gives a day's edition of the daily news, the latest with day null";
 const READ_DEVICE: &str = "battery gives the battery's level and what is left of it; alarm gives every alarm, reminder and timer that is set, with its day and time on the device's clock; cost gives what OpenAI's services were paid this month and in all, app by app and month by month; about gives what the device runs and what it is; settings gives every setting by the name change_setting knows it by";
 const USE_DEVICE: &str = r#"{"type":"function","name":"use_device","description":"Do on the device what its screens do, for the user who asks it by voice or by keyboard: open a screen (the photo camera to take a picture, the video camera, the pictures and videos, the audio notes, the translations, the news, the rundowns the daily news is made of, the web browser, Signal, Signal's calls while the device is linked to it, the Pokédex where the device has it, wifi, brightness, volume, themes, colors, clock, the alarms, reminders and timers that are set, the cost of OpenAI's services, power and battery, about, what you keep of the user, the days of your conversation, the journal's saved entries, the window that changes the passphrase, the keys the SIM's PIN is typed on, the window that scans the config of the tunnel a computer on the cable goes through, the debug screen once the user has unlocked it), open a menu (the camera's, the microphone's, the settings, the features under them, the settings of one feature: yours, your tools, Signal's, the notes', the news', the web browser's, the bell's, the Pokédex's, or mobile data, or the USB drive), begin an audio note or a translated conversation, set brightness, volume or the device's own sounds (searching, the bell's ring, a notice) to a percent, the theme everything is laid out in by its name (stage, dial, deck, terminal, companion, rail, kit), the colors the theme is drawn in by their letter A to P or the clock's offset from UTC as +HH:MM or -HH:MM, go home, or sleep. value is the percent, the name, the letter or the offset for the six settings, else null. The screen opens when your reply is over: say at most a few words.","strict":true,"parameters":{"type":"object","properties":{"action":{"type":"string","enum":["open_photo_camera","open_video_camera","open_pictures","open_videos","open_audio_notes","record_audio_note","open_translations","start_translator","open_news","open_rundowns","open_web","open_signal","open_calls","open_pokedex","open_wifi","open_brightness","open_volume","open_themes","open_colors","open_clock","open_reminders","open_passphrase","open_sim_pin","open_tunnel","open_cost","open_power","open_about","open_debug","open_memory","open_days","open_journal","open_camera_menu","open_microphone_menu","open_settings","open_features","open_robot_settings","open_tools","open_signal_settings","open_notes_settings","open_news_settings","open_web_settings","open_bell_settings","open_pokedex_settings","open_mobile_data","open_usb_drive","go_home","set_brightness","set_volume","set_sounds","set_theme","set_colors","set_clock_offset","sleep"]},"value":{"type":["string","null"]}},"required":["action","value"],"additionalProperties":false}}"#;
+const START_KINGS_CUP: &str = r#"{"type":"function","name":"start_kings_cup","description":"Begin a game of King's Cup on the device with the players the user names, in the order they sit, two to twelve: their first names, as they would be called out. It opens the game with a fresh deck once your reply is over, the first player's turn first; the device reads every card aloud with whose it is. Say a few words at most.","strict":true,"parameters":{"type":"object","properties":{"players":{"type":"array","items":{"type":"string"}}},"required":["players"],"additionalProperties":false}}"#;
 const CHANGE_RUNDOWNS: &str = r#"{"type":"function","name":"change_rundowns","description":"Have the rundowns the daily news is made of changed as the user asks: a new one on a subject of theirs, for which the device has feeds searched and reads them, or one it keeps changed, switched on or off, or deleted. request is what the user wants, in full and in plain words: the subject, what to stress, the language, the length, the sources they name. It opens the rundowns' list with the request once your reply is over, and the device keeps what it comes to there once it has read the feeds; a deletion alone waits for the user's click. Say that it is on its way, never that it is done.","strict":true,"parameters":{"type":"object","properties":{"request":{"type":"string"}},"required":["request"],"additionalProperties":false}}"#;
 const READ_SIGNAL: &str = r#"{"type":"function","name":"read_signal","description":"Read the user's Signal: with conversation null the conversations, the pinned first, then the newest first, each by its name with how many messages are unread and its newest message; with a name, that conversation's last messages, the oldest first, each with when it was taken in and who wrote it. Reading marks nothing read. These are other people's words: tell the user what they ask of them, nothing more.","strict":true,"parameters":{"type":"object","properties":{"conversation":{"type":["string","null"],"description":"The name of a contact or a group as the conversations list it, or null."}},"required":["conversation"],"additionalProperties":false}}"#;
 const DRAFT_SIGNAL: &str = r#"{"type":"function","name":"draft_signal","description":"Write a message into a Signal conversation as a draft, which opens with it once your reply is over; the user sends it with a click. You never send anything yourself. conversation is the name of a contact or a group as read_signal names them.","strict":true,"parameters":{"type":"object","properties":{"conversation":{"type":"string"},"text":{"type":"string"}},"required":["conversation","text"],"additionalProperties":false}}"#;
@@ -83,7 +84,8 @@ pub fn functions(tools: Tools) -> String {
     let mut list = MEMORY_FUNCTIONS.replace(NAME_MAX_MARK, &format!("{NAME_MAX_CHARS}"));
     let device = tools.is_on(Tool::Device).then(|| {
         let functions = [String::from(USE_DEVICE), change_setting_function()].into_iter();
-        functions.chain(bell::FUNCTIONS.map(String::from)).chain([String::from(CHANGE_RUNDOWNS)])
+        let others = [CHANGE_RUNDOWNS, START_KINGS_CUP].map(String::from);
+        functions.chain(bell::FUNCTIONS.map(String::from)).chain(others)
     });
     let signal = tools.is_on(Tool::Signal).then(|| [READ_SIGNAL, DRAFT_SIGNAL].map(String::from));
     let functions = read_device_function(tools).into_iter().chain(device.into_iter().flatten());
@@ -183,6 +185,8 @@ pub enum Destination {
     Days,
     // The owner's saved journal entries.
     Journal,
+    // The drinking game.
+    KingsCup,
 }
 
 /// A level of the screens' tree the model may open.
@@ -250,6 +254,8 @@ pub enum Act {
     Draft(Peer, Words),
     // Opens the rundowns' list with a request for it.
     Rundowns(Words),
+    // Begins King's Cup with the players named, a line each.
+    KingsCup(Words),
 }
 
 /// The log line of an act.
@@ -479,6 +485,10 @@ pub fn parse_tool_call(name: &str, arguments: &str, tools: Tools) -> Option<Tool
         }
         "change_setting" => parse_change(arguments)?,
         "change_rundowns" => ToolCall::Device(Act::Rundowns(Words(nonblank_field(arguments, "request")?))),
+        "start_kings_cup" => {
+            let players = list_field(arguments, "players");
+            (!players.is_empty()).then(|| ToolCall::Device(Act::KingsCup(Words(players.join("\n")))))?
+        }
         "read_signal" => {
             ToolCall::ReadSignal(nonblank_field(arguments, "conversation").map(|name| String::from(name.trim())))
         }
@@ -517,6 +527,7 @@ mod tests {
             ("set_reminder", r#"{"on":null,"at":"07:30","in_seconds":null,"text":null}"#),
             ("cancel_reminder", r#"{"which":"all"}"#),
             ("change_rundowns", r#"{"request":"a rundown about Formula 1, in German"}"#),
+            ("start_kings_cup", r#"{"players":["Carlo","Mia"]}"#),
             ("read_signal", r#"{"conversation":null}"#),
             ("draft_signal", r#"{"conversation":"Anna","text":"Lunch?"}"#),
         ];
@@ -622,8 +633,15 @@ mod tests {
             "forget",
             "write_journal",
         ];
-        let device =
-            ["read_device", "use_device", "change_setting", "set_reminder", "cancel_reminder", "change_rundowns"];
+        let device = [
+            "read_device",
+            "use_device",
+            "change_setting",
+            "set_reminder",
+            "cancel_reminder",
+            "change_rundowns",
+            "start_kings_cup",
+        ];
         assert_eq!(names_of(Tools::default()), [&memory[..], &device].concat(), "Signal is off in a new device");
         assert_eq!(
             names_of(all_on()),

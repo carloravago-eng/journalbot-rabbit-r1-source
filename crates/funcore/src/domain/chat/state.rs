@@ -24,7 +24,9 @@ use alloc::vec::Vec;
 pub enum Input {
     Wake,
     Journal,
-    Message { query: Query, cut_reply: Option<u32>, photo: Option<Shot> },
+    // What was said or typed, the reply it cut short, the photo with it, and what the screen told of where the
+    // user was as they began it.
+    Message { query: Query, cut_reply: Option<u32>, photo: Option<Shot>, note: Option<&'static str> },
 }
 
 /// The input a message came by.
@@ -180,6 +182,8 @@ pub struct Turns {
     /// What the owner has set, from the main loop.
     pub settings: Settings,
     photo: Option<Shot>,
+    /// What the screen that shows tells the model of where the user is, from the main loop.
+    pub note: Option<&'static str>,
     pub report: Report,
     /// The stored values; out while a thread writes them.
     pub store: Loan<Store>,
@@ -202,7 +206,7 @@ impl Job for Turns {
             Query::Text(text) => Query::Text(text.chars().take(MAX_TEXT_CHARS).collect()),
             said @ Query::Voice { .. } => said,
         };
-        Some(Input::Message { query, cut_reply: self.cut_reply.take(), photo: self.take_photo() })
+        Some(Input::Message { query, cut_reply: self.cut_reply.take(), photo: self.take_photo(), note: self.note })
     }
 
     fn hush(&mut self) -> bool {

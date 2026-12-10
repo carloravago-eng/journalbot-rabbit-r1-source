@@ -121,7 +121,7 @@ impl Shared<Robot> {
         // Each item as the thread keeps it, and one that goes with a photo as the turn's requests send it.
         let mut items = Vec::new();
         for input in inputs {
-            let (kind, words, cut_reply, photo) = match input {
+            let (kind, words, cut_reply, photo, note) = match input {
                 Input::Wake => {
                     self.set_phase(Phase::Waking);
                     let wake = message::to_wake_message(&message::to_stamp(clock::local(), city, None));
@@ -134,7 +134,7 @@ impl Shared<Robot> {
                     items.push((user_message(&opened, &[]), None));
                     continue;
                 }
-                Input::Message { query, cut_reply, photo } => {
+                Input::Message { query, cut_reply, photo, note } => {
                     let kind = to_kind(&query);
                     let Some(words) = self.write_message(query, down).filter(|words| has_words(words)) else {
                         // A message that comes to no words goes nowhere: the reply cut short and the photo wait for the next.
@@ -143,14 +143,14 @@ impl Shared<Robot> {
                         self.set_current(None);
                         continue;
                     };
-                    (kind, words, cut_reply, photo)
+                    (kind, words, cut_reply, photo, note)
                 }
             };
             self.write_entry(EntryKind::User(kind), &words);
             self.set_current(None);
             let stamp = message::to_stamp(clock::local(), city, Some(kind));
             let part = cut_reply.and_then(|round| self.board.lock().job.take_heard_part(round));
-            let message = message::to_message(&stamp, part.as_deref(), &words);
+            let message = message::with_note(message::to_message(&stamp, part.as_deref(), &words), note);
             let Some(photo) = photo else {
                 items.push((user_message(&message, &[]), None));
                 continue;

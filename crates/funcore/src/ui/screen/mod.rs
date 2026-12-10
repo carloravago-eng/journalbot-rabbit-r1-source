@@ -12,6 +12,7 @@ pub(super) mod finder;
 mod home;
 pub(super) mod input;
 pub(super) mod keying;
+pub(super) mod kings_cup;
 pub(super) mod levels;
 pub(super) mod memos;
 pub(super) mod networks;
@@ -105,6 +106,7 @@ pub(super) enum Screen {
     Ring,
     Rundowns,
     Rundown,
+    KingsCup,
     Key,
     Safe,
 }
@@ -215,6 +217,11 @@ pub(super) enum View<'a> {
         word: &'a str,
         has_note: bool,
         caption: &'a str,
+    },
+    // King's Cup: the hand, the card picked, or how many play.
+    KingsCup {
+        name: &'a str,
+        words: BarWords<'a>,
     },
 }
 

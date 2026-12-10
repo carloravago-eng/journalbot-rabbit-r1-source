@@ -64,7 +64,7 @@ impl State {
         match source {
             ReadingSource::Reply => self.reply.as_ref().filter(|reply| reply.0 == round).map(|reply| &reply.1),
             // The script kept is the wanted reading's: one it replaced says nothing more.
-            ReadingSource::Text(_) | ReadingSource::Signal | ReadingSource::Web => {
+            ReadingSource::Text(_) | ReadingSource::Signal | ReadingSource::Web | ReadingSource::Game => {
                 self.script.as_ref().filter(|_| self.is_wanted((round, source)))
             }
         }
@@ -93,7 +93,7 @@ impl State {
         let entry = Some((round, source, phase));
         // Each slot is one taker's: a reading's last word is not written over by the first of another taker's.
         let slot = match source {
-            ReadingSource::Text(_) | ReadingSource::Web => &mut self.report.text,
+            ReadingSource::Text(_) | ReadingSource::Web | ReadingSource::Game => &mut self.report.text,
             ReadingSource::Reply => &mut self.report.reply,
             ReadingSource::Signal => &mut self.report.signal,
         };

@@ -292,6 +292,7 @@ impl Ui {
             Some(Screen::Ring) => self.close_ring(),
             Some(Screen::Rundowns) => self.pick_rundown(now_ns),
             Some(Screen::Rundown) => self.act_on_rundown(now_ns),
+            Some(Screen::KingsCup) => self.click_kings_cup(now_ns),
             Some(Screen::Volume) => self.choose_next_channel(),
             Some(Screen::Roll(Kind::Photo) | Screen::Brightness) => self.go_back(now_ns),
             Some(Screen::Reader) => self.reader.room.scroll.speed -= SCROLLING.launch_speed(self.ruler.gap as f32),
@@ -318,6 +319,7 @@ impl Ui {
             Some(Screen::Memos) => self.wheel_memos(detents),
             Some(Screen::Memo) => self.wheel_memo(detents),
             Some(Screen::Rundown) => self.wheel_rundown(detents),
+            Some(Screen::KingsCup) => self.wheel_kings_cup(detents, now_ns),
             Some(Screen::Key) => self.wheel_key(detents),
             Some(Screen::Link | Screen::Safe) => {}
             Some(Screen::Brightness | Screen::Volume) => self.adjust(-detents.signum()),

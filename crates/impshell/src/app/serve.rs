@@ -89,7 +89,7 @@ impl App {
                 }
                 for (round, source, phase) in [text, reply, signal].into_iter().flatten() {
                     match source {
-                        ReadingSource::Text(_) | ReadingSource::Web => {
+                        ReadingSource::Text(_) | ReadingSource::Web | ReadingSource::Game => {
                             self.cycle.note_change(self.ui.set_reading_phase(round, phase, now));
                         }
                         ReadingSource::Reply => self.parts.chat.set_voice_phase(round, phase),

@@ -1,3 +1,4 @@
+mod cups;
 mod home;
 pub(super) mod lines;
 pub(super) mod passage;
@@ -399,6 +400,10 @@ impl Ui {
             }
             View::Finder(kind) => self.draw_finder(pen, kind, now_ns),
             View::Gallery { kind, word, has_note, caption } => self.draw_gallery(pen, kind, (word, has_note), caption),
+            View::KingsCup { name, words } => {
+                self.draw_kings_cup(pen, now_ns);
+                self.draw_bar(pen, name, &words);
+            }
         }
     }
 

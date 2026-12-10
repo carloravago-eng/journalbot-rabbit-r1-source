@@ -67,6 +67,7 @@ impl Use {
                 Destination::Memory => "memory",
                 Destination::Days => "days",
                 Destination::Journal => "journal",
+                Destination::KingsCup => "kings_cup",
             },
         }
     }
