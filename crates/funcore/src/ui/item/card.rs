@@ -8,7 +8,7 @@ const UNWRITTEN: &str = "NOT WRITTEN DOWN YET";
 
 pub(super) fn paint_primary_card(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item, level: Option<u8>) {
     let (ruler, roles) = (kit.ruler, kit.roles);
-    let ground = paint_card(plate, &roles);
+    let ground = paint_card(plate, &roles, kit.ruler.card_round);
     let (inset, gap, small, large) = (ruler.card_inset(), ruler.gap, ruler.small(), ruler.large());
     let (width, height) = (plate.width(), plate.height());
     let ((head, tail), figure, room) = (split_value(&item.word), FIGURE_SCALE * large, width - 2 * inset);
@@ -45,7 +45,7 @@ fn entry_card_height(kit: &Kit<'_>, item: &Item) -> i32 {
 
 pub(super) fn paint_entry_card(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item) {
     let (ruler, roles) = (kit.ruler, kit.roles);
-    let ground = paint_card(plate, &roles);
+    let ground = paint_card(plate, &roles, kit.ruler.card_round);
     let (inset, side, width, height) = (ruler.card_inset(), ruler.line_icon_side(), plate.width(), plate.height());
     let (small, large) = (ruler.small(), ruler.large());
     let (right, room) = (width - inset - side - ruler.gap, width - 2 * inset);

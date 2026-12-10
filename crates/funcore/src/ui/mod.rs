@@ -354,7 +354,7 @@ impl Ui {
 
     fn set_ruler(&mut self) {
         let look = self.look();
-        self.ruler.set_look(look.is_one_size, look.has_status, look.has_rail);
+        self.ruler.set_look(look.is_one_size, look.has_status, (look.has_rail, look.is_rounded));
     }
 
     fn set_line_lengths(&mut self) {

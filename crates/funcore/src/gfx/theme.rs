@@ -9,10 +9,12 @@ pub enum Theme {
     Terminal,
     Companion,
     Rail,
+    Kit,
 }
 
 /// Themes in menu order.
-pub const THEMES: [Theme; 6] = [Theme::Stage, Theme::Dial, Theme::Deck, Theme::Terminal, Theme::Companion, Theme::Rail];
+pub const THEMES: [Theme; 7] =
+    [Theme::Stage, Theme::Dial, Theme::Deck, Theme::Terminal, Theme::Companion, Theme::Rail, Theme::Kit];
 
 impl Theme {
     pub(crate) const STANDARD: Theme = Theme::Dial;
@@ -30,6 +32,7 @@ impl Theme {
             Theme::Terminal => "terminal",
             Theme::Companion => "companion",
             Theme::Rail => "rail",
+            Theme::Kit => "kit",
         }
     }
 

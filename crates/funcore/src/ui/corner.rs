@@ -1,7 +1,7 @@
 use super::field::draw_field;
 use super::kit::{IconPlace, Kit, find_glyph, read_icon, trace};
 use super::ruler::Ruler;
-use crate::base::math::round;
+use crate::base::math::{round, sine_cosine};
 use crate::base::pixel::Color;
 use crate::gfx::Rect;
 use crate::gfx::icon::{Icon, Point};
@@ -17,6 +17,9 @@ const BELL_SET: &str = icon!("notifications");
 const BELL_RINGING: &str = icon!("notifications_active");
 pub(super) const BELL_ICONS: [&str; 2] = [BELL_SET, BELL_RINGING];
 const FULL_PERCENT: u8 = 100;
+// Kit's battery: dots lit from the left as far as the level reaches, and the points of each dot's outline.
+const BATTERY_DOTS: usize = 5;
+const DOT_POINTS: usize = 12;
 const DRAINING: [&str; 8] = [
     icon!("battery_0_bar"),
     icon!("battery_1_bar"),
@@ -43,6 +46,8 @@ const CHARGING: [(u8, &str); 7] = [
 pub(super) enum CornerStyle {
     Foot,
     Top,
+    // The time at the top line's left, the battery as dots at its right.
+    Dots,
     Rail,
     Hidden,
 }
@@ -58,6 +63,7 @@ impl CornerStyle {
                 let side = ruler.top_line_height();
                 Some(Rect::new(ruler.width - side, 0, side, side))
             }
+            CornerStyle::Dots => Some(Rect::new(ruler.width / 2, 0, ruler.width / 2, ruler.top_line_height())),
             CornerStyle::Rail => Some(Rect::new(0, ruler.height - ruler.rail_foot(), ruler.left, ruler.rail_foot())),
             CornerStyle::Hidden => None,
         }
@@ -85,6 +91,7 @@ pub(super) struct Corner {
     // The battery's body, which every icon draws and the charging ones mark beside.
     body: (Point, Point),
     icon: Option<usize>,
+    dots: Option<usize>,
 }
 
 fn battery_icon(level: Option<u8>, supply: Supply) -> usize {
@@ -116,13 +123,15 @@ impl Corner {
                 .unwrap_or((Point { x: 0.0, y: 0.0 }, Point { x: 1.0, y: 1.0 }))
         };
         let (extent, body) = (bounds(&icons), bounds(&icons[..DRAINING.len()]));
-        Corner { icons, extent, body, icon: None }
+        Corner { icons, extent, body, icon: None, dots: None }
     }
 
-    // Takes the level and the supply the battery's icon shows; true if it is another icon.
+    // Takes the level and the supply the battery's icon and dots show; true if either is another.
     pub(super) fn show(&mut self, level: Option<u8>, supply: Supply) -> bool {
-        let icon = Some(battery_icon(level, supply));
-        core::mem::replace(&mut self.icon, icon) != icon
+        let (icon, dots) = (Some(battery_icon(level, supply)), level.map(lit_dots));
+        let is_new = self.icon != icon || self.dots != dots;
+        (self.icon, self.dots) = (icon, dots);
+        is_new
     }
 
     fn trace_battery(&self, mask: &mut Mask, right: f32, top: f32, side: f32) {
@@ -167,9 +176,49 @@ impl Corner {
                 }
                 self.draw_battery(pen, kit, facts, (ruler.width - gap, gap as f32), ruler.large() as f32);
             }
+            CornerStyle::Dots => {
+                pen.fill(Rect::new(0, 0, ruler.width, ruler.top_line_height()), roles.background);
+                if let Some((time, _)) = facts.clock {
+                    pen.text(None, &ruler.heading, (gap, gap), time, roles.text, 1);
+                }
+                let mut left = self.draw_dots(pen, kit, facts);
+                let side = ruler.large() as f32;
+                if let Some(mark) = link_mark(kit, facts) {
+                    left -= gap + round(side);
+                    kit.draw_icon(
+                        pen,
+                        mark,
+                        IconPlace { left: left as f32, top: gap as f32, side },
+                        (roles.text, roles.background),
+                    );
+                }
+                draw_bell(pen, kit, facts, (left, gap as f32), side);
+            }
             CornerStyle::Rail => self.draw_rail_foot(pen, kit, facts),
             CornerStyle::Hidden => {}
         }
+    }
+
+    // The battery as a row of dots at the top line's right, in the battery's colour as far as its level reaches and
+    // in the rules' after; where it begins.
+    fn draw_dots(&self, pen: &mut Pen<'_, '_>, kit: &Kit<'_>, facts: &CornerFacts<'_>) -> i32 {
+        let (ruler, roles, gap) = (kit.ruler, kit.roles, kit.ruler.gap);
+        let (radius, step) = (ruler.small() as f32 / 4.0, ruler.small() as f32 * 0.75);
+        let middle = (gap + ruler.large() / 2) as f32;
+        let first = (ruler.width - gap) as f32 - radius - (BATTERY_DOTS - 1) as f32 * step;
+        let lit = self.dots.unwrap_or(0);
+        for (colour, dots) in [(battery_colour(kit, facts), 0..lit), (roles.rule, lit..BATTERY_DOTS)] {
+            pen.cover(colour, roles.background, |mask| {
+                for dot in dots {
+                    let x = first + dot as f32 * step;
+                    mask.outline((0..DOT_POINTS).map(move |point| {
+                        let (sine, cosine) = sine_cosine(point as f64 / DOT_POINTS as f64);
+                        (x + radius * cosine as f32, middle + radius * sine as f32)
+                    }));
+                }
+            });
+        }
+        round(first - radius)
     }
 
     // Under the rail's icons: the battery beside the network's mark over the bell, centred on the rail as one, and the time or the timer's under them.
@@ -203,6 +252,12 @@ impl Corner {
             kit.draw_icon(pen, icon, IconPlace { left: column, top: box_top, side: mark }, (colour, roles.background));
         }
     }
+}
+
+// How many of the battery's dots its level lights, one at the least.
+fn lit_dots(level: u8) -> usize {
+    let (level, full) = (usize::from(level), usize::from(FULL_PERCENT));
+    ((level * BATTERY_DOTS + full / 2) / full).clamp(1, BATTERY_DOTS)
 }
 
 const fn battery_colour(kit: &Kit<'_>, facts: &CornerFacts<'_>) -> Color {

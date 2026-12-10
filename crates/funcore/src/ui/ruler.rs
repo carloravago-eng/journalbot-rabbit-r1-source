@@ -23,21 +23,36 @@ pub(super) struct Ruler {
     pub(super) robot: (f32, f32),
     has_status: bool,
     pub(super) left: i32,
+    // How far a card's corners round, in pixels; none cuts them by one.
+    pub(super) card_round: i32,
 }
 
 impl Ruler {
     pub(super) fn new(width: i32, height: i32, robot: (f32, f32)) -> Ruler {
         let (heading, body) = (font::spleen_16x32(), font::spleen_12x24());
         let (band, gap) = measures::measure(&heading, &body);
-        Ruler { spare_font: body.clone(), heading, body, width, height, band, gap, robot, has_status: false, left: 0 }
+        Ruler {
+            spare_font: body.clone(),
+            heading,
+            body,
+            width,
+            height,
+            band,
+            gap,
+            robot,
+            has_status: false,
+            left: 0,
+            card_round: 0,
+        }
     }
 
-    pub(super) fn set_look(&mut self, is_one_size: bool, has_status: bool, has_rail: bool) {
+    pub(super) fn set_look(&mut self, is_one_size: bool, has_status: bool, (has_rail, is_rounded): (bool, bool)) {
         if is_one_size != (self.heading.id == self.body.id) {
             core::mem::swap(&mut self.heading, &mut self.spare_font);
         }
         self.has_status = has_status;
         self.left = if has_rail { self.rail_side() + 2 * self.gap } else { 0 };
+        self.card_round = if is_rounded { self.card_inset() } else { 0 };
     }
 
     pub(super) const fn status_height(&self) -> i32 {

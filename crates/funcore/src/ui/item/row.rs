@@ -50,7 +50,7 @@ pub(super) fn paint_row(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item, sty
     let (ruler, roles) = (kit.ruler, kit.roles);
     plate.fill(plate.bounds(), roles.background);
     let (width, height) = (plate.width(), plate.height());
-    let ground = if style.is_carded { paint_card(plate, &roles) } else { roles.background };
+    let ground = if style.is_carded { paint_card(plate, &roles, kit.ruler.card_round) } else { roles.background };
     let inset = ruler.framed_inset();
     let (large, small, disc) = (ruler.large(), ruler.small(), ruler.small());
     let top = row_top(kit, height);

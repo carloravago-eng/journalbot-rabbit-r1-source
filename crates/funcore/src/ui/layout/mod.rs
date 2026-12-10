@@ -1,6 +1,7 @@
 mod companion;
 mod deck;
 mod dial;
+mod kit;
 mod rail;
 mod stage;
 mod terminal;
@@ -43,6 +44,8 @@ pub(super) enum HomeSeat {
     Square,
     Bar,
     Hero,
+    // The eyes alone, filling the home's first card.
+    Card,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -68,6 +71,8 @@ pub(super) struct Look {
     pub(super) corner: CornerStyle,
     pub(super) home: HomeStyle,
     pub(super) has_rail: bool,
+    // Cards drawn with round corners rather than cut ones.
+    pub(super) is_rounded: bool,
 }
 
 pub(super) trait Layout: Sync {
@@ -90,5 +95,6 @@ pub(super) fn layout_of(theme: Theme) -> &'static dyn Layout {
         Theme::Terminal => &terminal::TerminalLayout,
         Theme::Companion => &companion::CompanionLayout,
         Theme::Rail => &rail::RailLayout,
+        Theme::Kit => &kit::KitLayout,
     }
 }

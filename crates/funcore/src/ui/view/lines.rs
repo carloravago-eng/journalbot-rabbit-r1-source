@@ -9,6 +9,7 @@ use crate::ui::gauge::{BlockRow, Gauge};
 use crate::ui::grid::{self, Band, Grid};
 use crate::ui::item::{Form, Item, Role, Table, band_blocks};
 use crate::ui::kit::Kit;
+use crate::ui::layout::HomeSeat;
 use crate::ui::list::dial::{figure_band, line_band};
 use crate::ui::list::{LinePicture, Lines, ListForm, Mark, Page, Primary, RowsStyle};
 use crate::ui::picture::drum;
@@ -264,6 +265,7 @@ impl Ui {
     fn line_form(&self, list: List, index: usize, item: &Item) -> Form {
         let style = self.look().list;
         match list {
+            _ if self.is_hero(list, index) && self.look().home.seat == HomeSeat::Card => Form::Eyes,
             _ if self.is_hero(list, index) => Form::Hero(self.ruler.home_side()),
             List::Menu(level) if self.rail_wheel(level).is_some() => Form::Icon,
             List::Menu(_) if style.page == Page::Board => Form::MenuTile,

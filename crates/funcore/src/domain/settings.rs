@@ -835,7 +835,7 @@ pub(crate) mod tests {
     use alloc::vec::Vec;
 
     // The lines of the settings the file of an earlier firmware lacks, as a new device has them.
-    pub(crate) const DEFAULT_TAIL: &str = "colours rail C\nlimit 25\nmodel robot gpt-6.1-terra high\nmodel recollection gpt-6.1-terra high\nmodel notes gpt-6.1-terra high\nmodel news gpt-6.1-terra high\nmodel auto gpt-6.1-terra high\nmodel web gpt-6.1-terra high\nmodel bell gpt-6.1-terra high\nmodel rundowns gpt-6.1-terra high\ntool web on\ntool device on\ntool notes on\ntool news on\ntool camera on\ntool signal off\nnews 8\njournal off\nsignal_said text\nsignal_text off\npokedex en\ncellular off\nkeep_pin on\nusb_drive off\nusb_modem off\nvpn off\n";
+    pub(crate) const DEFAULT_TAIL: &str = "colours rail C\ncolours kit C\nlimit 25\nmodel robot gpt-6.1-terra high\nmodel recollection gpt-6.1-terra high\nmodel notes gpt-6.1-terra high\nmodel news gpt-6.1-terra high\nmodel auto gpt-6.1-terra high\nmodel web gpt-6.1-terra high\nmodel bell gpt-6.1-terra high\nmodel rundowns gpt-6.1-terra high\ntool web on\ntool device on\ntool notes on\ntool news on\ntool camera on\ntool signal off\nnews 8\njournal off\nsignal_said text\nsignal_text off\npokedex en\ncellular off\nkeep_pin on\nusb_drive off\nusb_modem off\nvpn off\n";
 
     fn nearest_brightness(percent: u32) -> u8 {
         BRIGHTNESS_SCALE.nearest(percent)
@@ -857,7 +857,7 @@ pub(crate) mod tests {
                 offset: -210,
                 logging: Logging::Off,
                 theme: Theme::Stage,
-                colours: [0, 1, 2, 3, 4, 5],
+                colours: [0, 1, 2, 3, 4, 5, 6],
                 signal_wake: 0,
                 is_signal_aloud: false,
                 auto_replies: 5,
@@ -882,7 +882,7 @@ pub(crate) mod tests {
                 offset: 840,
                 logging: Logging::Debug,
                 theme: Theme::Rail,
-                colours: [9; 6],
+                colours: [9; 7],
                 signal_wake: 15,
                 edition: Edition { hour: Some(0) },
                 terms: Terms { limit: Some(100), ..Settings::default().terms },
@@ -900,11 +900,11 @@ pub(crate) mod tests {
         let themed = Settings { theme: Theme::Dial, ..Settings::default() }.with_palette(5);
         assert_eq!(
             (themed.palette(), themed.colours, Settings { theme: Theme::Deck, ..themed }.palette()),
-            (5, [2, 5, 2, 2, 2, 2], 2)
+            (5, [2, 5, 2, 2, 2, 2, 2], 2)
         );
         assert_eq!(
             Settings::parse("theme companion deck\ncolours companion deck F\ncolours companion D\n"),
-            Settings { colours: [2, 2, 2, 2, 3, 2], ..Settings::default() }
+            Settings { colours: [2, 2, 2, 2, 3, 2, 2], ..Settings::default() }
         );
     }
 
@@ -933,7 +933,7 @@ pub(crate) mod tests {
                 offset: 120,
                 logging: Logging::Off,
                 theme: Theme::Dial,
-                colours: [2, 5, 2, 2, 2, 2],
+                colours: [2, 5, 2, 2, 2, 2, 2],
                 ..Settings::default()
             }
         );
@@ -942,7 +942,7 @@ pub(crate) mod tests {
                 "colours stage P\ncolours stage Q\ncolours stage c\ncolours stage\ncolours stage AB\ncolours nothing C\n"
             )
             .colours,
-            [15, 2, 2, 2, 2, 2]
+            [15, 2, 2, 2, 2, 2, 2]
         );
         assert_eq!(
             (Settings::parse("theme C\n").theme, Settings::parse("theme terminal\ntheme cube\n").theme),
@@ -1022,7 +1022,7 @@ pub(crate) mod tests {
                 offset: 60,
                 logging: Logging::Off,
                 theme: Theme::Deck,
-                colours: [7, 7, 7, 7, 7, 7],
+                colours: [7, 7, 7, 7, 7, 7, 7],
                 signal_wake: 5,
                 is_signal_aloud: false,
                 auto_replies: 50,
@@ -1055,7 +1055,7 @@ pub(crate) mod tests {
             switched.merge_stored(Settings { has_robot: true, is_signal_aloud: true, logging: Logging::On, ..stored }),
             Settings { logging: Logging::Debug, ..stored }
         );
-        assert_eq!(default.with_palette(0).merge_stored(stored).colours, [7, 0, 7, 7, 7, 7]);
+        assert_eq!(default.with_palette(0).merge_stored(stored).colours, [7, 0, 7, 7, 7, 7, 7]);
         let cheap = Thinking::new(Model::Sol, Effort::Low);
         let kept = Settings { terms: Terms { models: [cheap; Task::ALL.len()], limit: Some(5) }, ..stored };
         let session = default

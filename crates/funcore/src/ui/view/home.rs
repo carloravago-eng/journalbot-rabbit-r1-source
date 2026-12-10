@@ -231,15 +231,29 @@ impl Ui {
 
     pub(in crate::ui) fn home_seat(&self) -> Seat {
         let ruler = &self.ruler;
+        let hero = || {
+            self.tree.levels[0].menu().map_or(Rect::new(0, 0, 0, 0), |home| {
+                let rest = home.rest_area(0);
+                home.drawn_area(0).unwrap_or(Rect::new(rest.x, rest.y - ruler.height, rest.w, rest.h))
+            })
+        };
         match self.look().home.seat {
             HomeSeat::Square => self.seat_in_square(ruler.centre_left(ruler.home_side()), ruler.gap),
             HomeSeat::Bar => self.bar_seat(),
             HomeSeat::Hero => {
-                let hero = self.tree.levels[0].menu().map_or(Rect::new(0, 0, 0, 0), |home| {
-                    let rest = home.rest_area(0);
-                    home.drawn_area(0).unwrap_or(Rect::new(rest.x, rest.y - ruler.height, rest.w, rest.h))
-                });
+                let hero = hero();
                 self.seat_in_square(hero.x + ruler.card_inset(), hero.y + ruler.card_inset())
+            }
+            // As large as the card holds inside its inset, in its middle.
+            HomeSeat::Card => {
+                let (card, inset) = (hero(), ruler.card_inset() as f32);
+                let (room_width, room_height) = (card.w as f32 - 2.0 * inset, card.h as f32 - 2.0 * inset);
+                let (box_width, box_height) = ruler.home_box();
+                let scale = (room_width / box_width.max(1.0)).min(room_height / box_height.max(1.0)).max(0.0);
+                let (width, height) = (box_width * scale, box_height * scale);
+                let x = card.x as f32 + (card.w as f32 - width) / 2.0;
+                let y = card.y as f32 + (card.h as f32 - height) / 2.0;
+                Seat { x, y, width, height, quarters: 0, turn: 0.0 }
             }
             HomeSeat::Flight => {
                 let (shape_width, shape_height) = ruler.robot;

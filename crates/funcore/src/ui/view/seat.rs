@@ -5,6 +5,7 @@ use crate::gfx::icon::Icon;
 use crate::ui::Ui;
 use crate::ui::grid::Grid;
 use crate::ui::kit::read_icon;
+use crate::ui::layout::HomeSeat;
 use crate::ui::robot::{Activity, Scene, Seat, TURNS};
 use crate::ui::ruler::HOME_SCALE;
 use crate::ui::screen::Screen;
@@ -116,6 +117,10 @@ impl Ui {
         match self.screen {
             None if self.do_menus_show() && !self.is_at_home() => {
                 (Scene::Calm, self.tree.level().menu().and_then(selection))
+            }
+            // The eyes on Kit's home look at the tile the wheel has come to.
+            None if self.look().home.seat == HomeSeat::Card => {
+                (Scene::Free, self.tree.level().menu().and_then(selection))
             }
             None | Some(Screen::Volume | Screen::Brightness) => (Scene::Free, None),
             Some(Screen::Chat) => (Scene::Calm, Some(self.chat_sight())),

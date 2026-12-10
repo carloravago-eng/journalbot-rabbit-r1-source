@@ -1,6 +1,6 @@
 use super::field::TickerClock;
 use super::ruler::{RULE, Ruler};
-use crate::base::math::round;
+use crate::base::math::{round, sqrt};
 use crate::base::pixel::{Color, PixelFormat};
 use crate::gfx::icon::{Icon, Point};
 use crate::gfx::key::{Ids, Key};
@@ -138,10 +138,26 @@ pub(super) fn draw_card(target: &mut impl Target, area: Rect, colour: Color) {
     strips.into_iter().for_each(|strip| target.fill(strip, colour));
 }
 
-pub(super) fn paint_card(plate: &mut Surface<'_>, roles: &Roles) -> Color {
+// A card whose corners round by `radius` pixels; under two it draws the card with its corners cut by one.
+pub(super) fn draw_round_card(target: &mut impl Target, area: Rect, colour: Color, radius: i32) {
+    let radius = radius.min(area.w / 2).min(area.h / 2);
+    if radius < 2 {
+        return draw_card(target, area, colour);
+    }
+    target.fill(Rect::new(area.x, area.y + radius, area.w, area.h - 2 * radius), colour);
+    for row in 0..radius {
+        let rise = (radius - row) as f32 - 0.5;
+        let inset = round(radius as f32 - sqrt((radius * radius) as f32 - rise * rise));
+        let width = area.w - 2 * inset;
+        target.fill(Rect::new(area.x + inset, area.y + row, width, 1), colour);
+        target.fill(Rect::new(area.x + inset, area.bottom() - 1 - row, width, 1), colour);
+    }
+}
+
+pub(super) fn paint_card(plate: &mut Surface<'_>, roles: &Roles, radius: i32) -> Color {
     let bounds = plate.bounds();
     plate.fill(bounds, roles.background);
-    draw_card(plate, bounds, roles.surface());
+    draw_round_card(plate, bounds, roles.surface(), radius);
     roles.surface()
 }
 

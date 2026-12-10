@@ -16,7 +16,7 @@ pub(in crate::ui) struct Sketch<'a> {
 impl Sketch<'_> {
     pub(in crate::ui) fn paint(&self, plate: &mut Surface<'_>, kit: &Kit<'_>) {
         let (ruler, roles) = (kit.ruler, kit.roles);
-        paint_card(plate, &roles);
+        paint_card(plate, &roles, kit.ruler.card_round);
         let (gap, small, Rect { w: width, h: height, .. }) = (ruler.gap, ruler.small(), plate.bounds());
         let room = cells(width - 2 * gap, &ruler.body);
         let max_lines = self.names.iter().map(|name| sentence_count(name, room)).max().unwrap_or(1) as i32;

@@ -83,6 +83,8 @@ pub(super) enum Form {
     Row(RowStyle),
     Typed,
     Hero(i32),
+    // The home's first card with nothing on it, the eyes drawn over it.
+    Eyes,
     MenuTile,
     PaletteCard(usize),
     PaletteTyped,
@@ -206,6 +208,7 @@ impl Item {
             Form::Row(style) => row::paint_row(kit, plate, self, style),
             Form::Typed => typed::paint_typed(kit, plate, self, is_reversed),
             Form::Hero(side) => tile::paint_hero(kit, plate, self, side),
+            Form::Eyes => tile::paint_eyes(kit, plate),
             Form::MenuTile => tile::paint_tile(kit, plate, self, false),
             Form::PaletteCard(at) => tile::paint_palette_card(kit, plate, at),
             Form::PaletteTyped => typed::paint_palette(kit, plate, self),

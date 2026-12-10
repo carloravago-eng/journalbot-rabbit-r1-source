@@ -71,6 +71,7 @@ pub(super) const fn theme_name(theme: Theme) -> &'static str {
         Theme::Terminal => "TERMINAL",
         Theme::Companion => "COMPANION",
         Theme::Rail => "RAIL",
+        Theme::Kit => "KIT",
     }
 }
 
@@ -93,5 +94,6 @@ pub(super) const fn theme_summary(theme: Theme) -> &'static str {
         Theme::Terminal => "MENUS MADE OF TYPE",
         Theme::Companion => "THE ROBOT LEADS",
         Theme::Rail => "THE RAIL KEEPS YOUR PLACE",
+        Theme::Kit => "THE EYES AND YOUR APPS",
     }
 }

@@ -10,7 +10,7 @@ use alloc::string::String;
 pub(super) fn paint_hero(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item, side: i32) {
     let (ruler, roles) = (kit.ruler, kit.roles);
     let (width, height) = (plate.width(), plate.height());
-    paint_card(plate, &roles);
+    paint_card(plate, &roles, kit.ruler.card_round);
     let inset = ruler.card_inset();
     let left = inset + side + ruler.gap;
     let (large, small) = (ruler.large(), ruler.small());
@@ -24,9 +24,13 @@ pub(super) fn paint_hero(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item, si
     paint_lines(kit, plate, (left, y), (room, max_lines * small), &item.text, roles.content);
 }
 
+pub(super) fn paint_eyes(kit: &Kit<'_>, plate: &mut Surface<'_>) {
+    paint_card(plate, &kit.roles, kit.ruler.card_round);
+}
+
 pub(super) fn paint_tile(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item, has_chevron: bool) {
     let (ruler, roles) = (kit.ruler, kit.roles);
-    let surface = paint_card(plate, &roles);
+    let surface = paint_card(plate, &roles, kit.ruler.card_round);
     let (inset, width, height) = (ruler.card_inset(), plate.width(), plate.height());
     let (large, small, side) = (ruler.large(), ruler.small(), ruler.line_icon_side());
     let foot = height - inset - large - small;
@@ -48,7 +52,7 @@ pub(super) fn paint_tile(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item, ha
 pub(super) fn paint_palette_card(kit: &Kit<'_>, plate: &mut Surface<'_>, at: usize) {
     let (ruler, roles, sample) = (kit.ruler, kit.roles, Roles::at(at));
     let (width, height) = (plate.width(), plate.height());
-    paint_card(plate, &roles);
+    paint_card(plate, &roles, kit.ruler.card_round);
     let (gap, inset, large, small) = (ruler.gap, ruler.framed_inset(), ruler.large(), ruler.small());
     let (block, low, block_gap) = ruler.block();
     let blocks = height - gap - low;
@@ -70,7 +74,7 @@ pub(super) fn paint_palette_card(kit: &Kit<'_>, plate: &mut Surface<'_>, at: usi
 
 pub(super) fn paint_figure_tile(kit: &Kit<'_>, plate: &mut Surface<'_>, item: &Item) {
     let (ruler, roles) = (kit.ruler, kit.roles);
-    let ground = paint_card(plate, &roles);
+    let ground = paint_card(plate, &roles, kit.ruler.card_round);
     let (inset, side, small, large) = (ruler.card_inset(), ruler.line_icon_side(), ruler.small(), ruler.large());
     let (width, height) = (plate.width(), plate.height());
     let (top, mut room) = (height - inset - small - large - small, width - 2 * inset);

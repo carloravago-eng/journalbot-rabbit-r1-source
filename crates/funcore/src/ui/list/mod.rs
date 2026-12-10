@@ -130,6 +130,7 @@ impl ListStyle {
             | Form::Row(_)
             | Form::Typed
             | Form::Hero(_)
+            | Form::Eyes
             | Form::MenuTile
             | Form::PaletteCard(_)
             | Form::Icon => (1, band),

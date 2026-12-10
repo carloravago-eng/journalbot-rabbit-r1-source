@@ -51,6 +51,7 @@ pub(super) const LOOK: Look = Look {
         seat: HomeSeat::Flight,
     },
     has_rail: false,
+    is_rounded: false,
 };
 
 pub(super) struct StageLayout;

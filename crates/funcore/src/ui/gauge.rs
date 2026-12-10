@@ -1,5 +1,5 @@
 use super::field::draw_field;
-use super::kit::{IconPlace, Kit, draw_card};
+use super::kit::{IconPlace, Kit, draw_round_card};
 use super::ruler::Ruler;
 use crate::base::math::round;
 use crate::base::pixel::Color;
@@ -100,11 +100,11 @@ pub(super) fn lit_blocks<const BLOCKS: usize>(count: usize) -> [f32; BLOCKS] {
     core::array::from_fn(|block| if block < count { 1.0 } else { 0.0 })
 }
 
-fn draw_ground(pen: &mut Pen<'_, '_>, roles: &Roles, card: Option<Rect>) -> Color {
+fn draw_ground(pen: &mut Pen<'_, '_>, roles: &Roles, card: Option<Rect>, radius: i32) -> Color {
     let Some(card) = card else {
         return roles.background;
     };
-    draw_card(pen, card, roles.surface());
+    draw_round_card(pen, card, roles.surface(), radius);
     roles.surface()
 }
 
@@ -121,7 +121,7 @@ impl Gauge<'_> {
 
     pub(super) fn draw(&self, pen: &mut Pen<'_, '_>, kit: &Kit<'_>, place: &GaugePlace) {
         let (ruler, roles, colour) = (kit.ruler, &kit.roles, self.colour(&kit.roles));
-        let ground = draw_ground(pen, roles, place.card);
+        let ground = draw_ground(pen, roles, place.card, ruler.card_round);
         if let Some(icon) = place.icon {
             kit.draw_icon(pen, self.icon, icon, (if place.is_icon_lit { roles.text } else { colour }, ground));
         }
@@ -202,7 +202,7 @@ impl ClockPlace {
 impl Scale<'_> {
     pub(super) fn draw(&self, pen: &mut Pen<'_, '_>, kit: &Kit<'_>, place: &ClockPlace) {
         let (ruler, roles) = (kit.ruler, &kit.roles);
-        let ground = draw_ground(pen, roles, place.card);
+        let ground = draw_ground(pen, roles, place.card, ruler.card_round);
         if let Some(icon) = place.icon {
             kit.draw_icon(pen, self.icon, icon, (roles.text, ground));
         }
