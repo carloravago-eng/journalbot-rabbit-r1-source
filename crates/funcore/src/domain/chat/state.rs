@@ -27,6 +27,8 @@ pub enum Input {
     // What was said or typed, the reply it cut short, the photo with it, and what the screen told of where the
     // user was as they began it.
     Message { query: Query, cut_reply: Option<u32>, photo: Option<Shot>, note: Option<&'static str> },
+    // A game has the robot speak first: what it is told to ask.
+    Game(String),
 }
 
 /// The input a message came by.
@@ -75,6 +77,8 @@ pub enum Chore {
     Forget(Lapse),
     // A photo taken for the robot, which goes with the next message.
     Show(Shot),
+    // A game asks the robot to speak first, with what it is told.
+    Game(String),
 }
 
 /// An event the robot reacts to.
@@ -440,6 +444,16 @@ impl State {
         }
         if is_starting {
             self.put(Input::Journal);
+            self.phase = Phase::Waking;
+        }
+        is_starting
+    }
+
+    /// Has the robot speak first as a game asks: true where it begins, nothing being said or worked on.
+    pub fn ask_game(&mut self, told: String) -> bool {
+        let is_starting = !self.has_inputs() && !self.is_working;
+        if is_starting {
+            self.put(Input::Game(told));
             self.phase = Phase::Waking;
         }
         is_starting

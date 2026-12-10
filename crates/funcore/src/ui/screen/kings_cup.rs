@@ -3,7 +3,7 @@
 
 use super::bar::BarWords;
 use super::{Screen, View};
-use crate::domain::chat::message::KINGS_CUP_NOTE;
+use crate::domain::chat::message::{KINGS_CUP_NOTE, KINGS_CUP_SETUP_NOTE};
 use crate::domain::kings_cup::{Card, FIRST_PLAYERS, Game, LEAST_PLAYERS, MOST_PLAYERS, to_said};
 use crate::domain::scene::KINGS_CUP;
 use crate::ui::Ui;
@@ -22,6 +22,8 @@ pub(in crate::ui) const FADE_NS: u64 = 400_000_000;
 const NAME_LETTERS: usize = 12;
 // How long its rule takes to come in under the card once it has turned over.
 pub(in crate::ui) const RULE_NS: u64 = 1_000_000_000;
+// How long a three's card takes to burst into the robot's eyes before the robot asks.
+pub(in crate::ui) const BURST_NS: u64 = 800_000_000;
 
 /// Where a game stands on the screen.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -34,6 +36,8 @@ pub(in crate::ui) enum Stage {
     Shown(Card),
     // An eight's drawer picks a mate.
     Mate(Card),
+    // A three's card bursts into the robot's eyes, which then ask its drawer.
+    Burst(Card),
     // The deck's last card is drawn.
     Over(Card),
 }
@@ -119,7 +123,8 @@ impl Ui {
     /// conversation over it.
     pub fn chat_note(&self) -> Option<&'static str> {
         let is_game = self.screen == Some(Screen::KingsCup) || self.chat_opened_over() == Some(Screen::KingsCup);
-        is_game.then_some(KINGS_CUP_NOTE)
+        let is_setting_up = self.kings_cup.game.is_none() || self.kings_cup.stage == Stage::Setup;
+        is_game.then_some(if is_setting_up { KINGS_CUP_SETUP_NOTE } else { KINGS_CUP_NOTE })
     }
 
     /// What the robot reads aloud on the game's screen: what it says of the card picked last.
@@ -183,6 +188,8 @@ impl Ui {
                 };
                 (if is_over { Stage::Over(card) } else { Stage::Shown(card) }, reaction)
             }
+            Stage::Shown(card) if card.is_question() => (Stage::Burst(card), None),
+            Stage::Burst(_) => return,
             Stage::Shown(card) if card.is_mate() => {
                 cup.mate = game.other(game.turn(), 1);
                 (Stage::Mate(card), None)
@@ -214,6 +221,26 @@ impl Ui {
         }
     }
 
+    /// Once a three's card has burst into the eyes, passes the turn and opens the conversation over the game, the
+    /// robot asking its drawer; going back returns to the next player's hand.
+    pub(in crate::ui) fn advance_kings_cup(&mut self, now_ns: u64) {
+        let cup = &mut self.kings_cup;
+        let Stage::Burst(_) = cup.stage else {
+            return;
+        };
+        if now_ns.saturating_sub(cup.since_ns) < BURST_NS {
+            return;
+        }
+        let Some(game) = cup.game.as_mut() else {
+            return;
+        };
+        let told = game.ask(&called(&cup.names, game.turn()));
+        game.pass();
+        cup.begin(Stage::Hand, now_ns);
+        self.hush();
+        self.open_chat_told(told, now_ns);
+    }
+
     pub(super) fn wheel_kings_cup(&mut self, detents: i32, now_ns: u64) {
         let cup = &mut self.kings_cup;
         match (cup.stage, cup.game.as_ref()) {
@@ -232,7 +259,7 @@ impl Ui {
                 }
             }
             (Stage::Mate(_), Some(game)) => cup.mate = game.other(cup.mate, detents),
-            (Stage::Shown(_) | Stage::Over(_), Some(_)) => {}
+            (Stage::Shown(_) | Stage::Over(_) | Stage::Burst(_), Some(_)) => {}
         }
     }
 

@@ -134,6 +134,12 @@ impl Shared<Robot> {
                     items.push((user_message(&opened, &[]), None));
                     continue;
                 }
+                Input::Game(told) => {
+                    self.set_phase(Phase::Waking);
+                    let asked = message::to_game_message(&message::to_stamp(clock::local(), city, None), &told);
+                    items.push((user_message(&asked, &[]), None));
+                    continue;
+                }
                 Input::Message { query, cut_reply, photo, note } => {
                     let kind = to_kind(&query);
                     let Some(words) = self.write_message(query, down).filter(|words| has_words(words)) else {

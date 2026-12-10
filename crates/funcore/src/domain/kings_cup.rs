@@ -14,6 +14,7 @@ pub(crate) const FIRST_PLAYERS: usize = 4;
 const KINGS: u8 = 4;
 const RANKS: u8 = 13;
 const ACE: u8 = 1;
+const QUESTION: u8 = 3;
 const MATE: u8 = 8;
 const JACK: u8 = 11;
 const KING: u8 = 13;
@@ -28,7 +29,7 @@ const CUP_DRUNK: &str = "That's the fourth king: drink the cup!";
 const RULES: [(&str, &str); RANKS as usize] = [
     ("WATERFALL", "Everyone drinks. Stop only when the one before you stops."),
     ("YOU", "Pick someone to drink."),
-    ("ME", "You drink."),
+    ("BOT'S QUESTION", "The bot asks you something. Get it wrong and you drink; right, and you give one."),
     ("FLOOR", "Last to touch the floor drinks."),
     ("GUYS", "All the guys drink."),
     ("GIRLS", "All the girls drink."),
@@ -90,6 +91,11 @@ impl Card {
         self.rank == KING
     }
 
+    /// True for the three, which the robot asks a question of its drawer for.
+    pub(crate) const fn is_question(&self) -> bool {
+        self.rank == QUESTION
+    }
+
     /// True for the eight, whose drawer picks a mate.
     pub(crate) const fn is_mate(&self) -> bool {
         self.rank == MATE
@@ -100,6 +106,17 @@ impl Card {
         self.rank == JACK
     }
 }
+
+// The kinds of question a three brings, in the turn they come round in: trivia twice as often as the others.
+const KINDS: [&str; 4] = [
+    "Ask {NAME} one trivia question with a single clear answer, {LEVEL}.",
+    "Ask the whole table a \"who's most likely to\" question, {LEVEL}; whoever they name drinks.",
+    "Ask {NAME} one trivia question with a single clear answer, {LEVEL}, on another subject than the last.",
+    "Give {NAME} a light, harmless dare to do right now, at the table; if they will not, they drink.",
+];
+// How hard a question is by the kings drawn so far.
+const LEVELS: [&str; 3] = ["easy, for a party", "medium", "hard, for people who know their stuff"];
+const QUESTION_TASK: &str = "[King's Cup: {NAME} drew a three, the bot's question. {KIND} Ask it now, by name, in one or two short spoken sentences, and wait for the answer. When it comes, judge it fairly: a trivia answer is right when it means the right thing, however it is said or nearly said; say whether it was, give the right answer when it was not, and end with who drinks: wrong, they drink; right, they give a drink to someone they choose. Keep it short and playful, and never repeat a question asked this game.]";
 
 /// What the robot says of a card a player drew: `Mia drew an eight. Mate! Pick a mate. They drink when you drink.`,
 /// and of the fourth king that it drinks the cup.
@@ -127,6 +144,8 @@ pub(crate) struct Game {
     mates: Vec<(usize, usize)>,
     // Who made the rule that stands, by their place.
     rule_maker: Option<usize>,
+    // How many questions the threes have brought.
+    questions: usize,
 }
 
 impl Game {
@@ -141,7 +160,7 @@ impl Game {
             deck.swap(at, other);
         }
         let players = players.clamp(LEAST_PLAYERS, MOST_PLAYERS);
-        Game { deck, players, turn: 0, kings: 0, mates: Vec::new(), rule_maker: None }
+        Game { deck, players, turn: 0, kings: 0, mates: Vec::new(), rule_maker: None, questions: 0 }
     }
 
     /// The place of the player whose turn it is, from 0.
@@ -221,6 +240,16 @@ impl Game {
     pub(crate) const fn rule_maker(&self) -> Option<usize> {
         self.rule_maker
     }
+
+    /// What the robot is told to ask the player called `name` who drew a three: the next kind of question in turn,
+    /// harder the more kings are drawn.
+    pub(crate) fn ask(&mut self, name: &str) -> String {
+        let kind = KINDS[self.questions % KINDS.len()];
+        self.questions += 1;
+        let level = LEVELS[usize::from(self.kings).div_ceil(2)];
+        let kind = kind.replace("{LEVEL}", level);
+        QUESTION_TASK.replace("{KIND}", &kind).replace("{NAME}", name)
+    }
 }
 
 #[cfg(test)]
@@ -265,6 +294,18 @@ mod tests {
         let mut game = Game::new(FIRST_PLAYERS, 3);
         let left = game.cards_left();
         assert!(game.pick(500).is_some() && game.cards_left() == left - 1, "a place past the deck takes the last");
+    }
+
+    #[test]
+    fn threes_ask_in_turn_and_harder() {
+        let mut game = Game::new(4, 1);
+        let asked: Vec<String> = (0..4).map(|_| game.ask("Mia")).collect();
+        assert!(asked[0].contains("Ask Mia one trivia question") && asked[0].contains("easy"), "{}", asked[0]);
+        assert!(asked[1].contains("whole table") && asked[3].contains("dare"));
+        assert!(asked.iter().all(|task| task.starts_with("[King's Cup: Mia drew a three") && !task.contains('{')));
+        game.kings = 4;
+        assert!(game.ask("Jay").contains("hard"), "harder once the kings are out");
+        assert!(Card { rank: QUESTION, suit: Suit::Spades }.is_question());
     }
 
     #[test]

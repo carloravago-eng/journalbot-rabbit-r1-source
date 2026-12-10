@@ -92,6 +92,7 @@ impl Robot {
             Chore::List(shelf) => shared.list(shelf),
             Chore::Forget(lapse) => shared.forget(&lapse),
             Chore::Show(shot) => shared.show_photo(shot),
+            Chore::Game(told) => shared.ask_game(told),
         }
     }
 }
@@ -215,6 +216,13 @@ impl Shared<Robot> {
         let is_starting = self.board.lock().open_journal();
         if is_starting {
             log!("{JOURNAL_LINE}");
+        }
+        self.wake_all();
+    }
+
+    fn ask_game(&self, told: String) {
+        if self.board.lock().ask_game(told) {
+            log!("chat: a game has the robot speak first");
         }
         self.wake_all();
     }

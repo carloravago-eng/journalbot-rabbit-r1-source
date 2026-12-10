@@ -85,7 +85,12 @@ the classic ME until round 3.
 ## Round 2, built
 
 Names by the conversation (`start_kings_cup`, a hold on the game's screen talks to the robot), each card read aloud
-(`ReadingSource::Game`, booked as the conversation's). Next: round 3 (the bot's question).
+(`ReadingSource::Game`, booked as the conversation's). 
+## Round 3, built
+
+The threes go to the conversation, the way the journal's check-in does: the card bursts into the eyes, the turn
+passes, and the conversation opens over the game with the robot asking first (`Chore::Game`), the kinds in turn
+(trivia, most likely to, trivia, dare), harder with the kings; the player answers by holding, and the robot judges.
 
 ## Order of work
 

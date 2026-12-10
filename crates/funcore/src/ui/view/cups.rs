@@ -9,7 +9,7 @@ use crate::gfx::font::Font;
 use crate::gfx::pen::Pen;
 use crate::ui::Ui;
 use crate::ui::kit::{draw_round_card, mix_colour};
-use crate::ui::screen::kings_cup::{FADE_NS, FLIGHT_NS, RULE_NS, Stage};
+use crate::ui::screen::kings_cup::{BURST_NS, FADE_NS, FLIGHT_NS, RULE_NS, Stage};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -20,6 +20,10 @@ const SPADE: [&str; 7] = ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", "XXXXXXX",
 const HEART: [&str; 6] = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
 const DIAMOND: [&str; 7] = ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
 const CLUB: [&str; 7] = ["..XXX..", "..XXX..", "XXXXXXX", "XXXXXXX", "XX.X.XX", "...X...", "..XXX.."];
+// The robot's eyes, as a three's card shows them and as they burst from it.
+const EYES: [&str; 5] = [".XX...XX.", "XXXX.XXXX", "XXXX.XXXX", "XXXX.XXXX", ".XX...XX."];
+// How far the burst's dots swirl out on their way, in widths of the eyes' dots.
+const SWIRL: f32 = 4.0;
 const CROWN: [&str; 5] = ["X..X..X", "XX.X.XX", "XXXXXXX", "XXXXXXX", ".XXXXX."];
 const DOT_POINTS: usize = 10;
 // A dot's radius as a share of the space between dots.
@@ -56,6 +60,10 @@ fn sine(radians: f32) -> f32 {
 
 fn cosine(radians: f32) -> f32 {
     sine_cosine(f64::from(radians) / f64::from(2.0 * PI)).1 as f32
+}
+
+fn mix_step(from: f32, to: f32, share: f32) -> f32 {
+    from + (to - from) * share
 }
 
 fn share_of(since_ns: u64, span_ns: u64) -> f32 {
@@ -133,7 +141,11 @@ impl Ui {
         let scale = if full_width > ruler.width / 2 { 2 } else { 1 };
         pen.text(Some(area), &ruler.heading, (area.x + inset, area.y + inset), card.rank_word(), ink, scale);
         let middle = (area.x as f32 + area.w as f32 / 2.0, area.y as f32 + area.h as f32 / 2.0);
-        draw_dots(pen, suit_dots(card.suit), (middle, area.w as f32 / 12.0), (ink, surface));
+        if card.is_question() {
+            draw_dots(pen, &EYES, (middle, area.w as f32 / 13.0), (roles.robot, surface));
+        } else {
+            draw_dots(pen, suit_dots(card.suit), (middle, area.w as f32 / 12.0), (ink, surface));
+        }
         let name = card.rule_name();
         let width = ruler.heading.text_width(name);
         let foot = area.y + area.h - inset - ruler.large();
@@ -204,6 +216,48 @@ impl Ui {
         }
     }
 
+    // A three's card bursting into the robot's eyes: its eyes' dots swirl out from the card's middle and gather
+    // large near the top, turning from the mark colour to the text's, as the card fades.
+    fn draw_burst(&self, pen: &mut Pen<'_, '_>, since: u64) {
+        let (ruler, roles) = (&self.ruler, &self.roles);
+        let share = ease(share_of(since, BURST_NS));
+        let room = ruler.under_bar();
+        let big_width = room.w * BIG_CARD / 100;
+        let big_height = big_width * 4 / 3;
+        let card_middle =
+            (ruler.width as f32 / 2.0, (room.y + ruler.small() * 2 + ruler.gap * 2) as f32 + big_height as f32 / 2.0);
+        let fade = (share * 3.0).min(1.0);
+        let card_area =
+            Rect::new((ruler.width - big_width) / 2, round(card_middle.1) - big_height / 2, big_width, big_height);
+        draw_round_card(pen, card_area, mix_colour(roles.surface(), roles.background, fade), ruler.card_inset());
+        let (from_step, to_step) = (big_width as f32 / 13.0, room.w as f32 / 11.0);
+        let to_middle = (ruler.width as f32 / 2.0, room.y as f32 + room.h as f32 * 0.35);
+        let width = 9.0;
+        let ink = mix_colour(roles.robot, roles.text, share);
+        let radius = mix_step(from_step, to_step, share) * DOT;
+        pen.cover(ink, roles.background, |mask| {
+            let mut number = 0.0_f32;
+            for (row, line) in EYES.iter().enumerate() {
+                for (column, _) in line.char_indices().filter(|(_, lit)| *lit == 'X') {
+                    let (dx, dy) = (column as f32 - (width - 1.0) / 2.0, row as f32 - 2.0);
+                    let from = (card_middle.0 + dx * from_step, card_middle.1 + dy * from_step);
+                    let to = (to_middle.0 + dx * to_step, to_middle.1 + dy * to_step);
+                    // Each dot swirls out its own way, farthest half way there.
+                    let out = sine(share * PI) * SWIRL * to_step;
+                    number += 2.399;
+                    let (x, y) = (
+                        mix_step(from.0, to.0, share) + cosine(number) * out,
+                        mix_step(from.1, to.1, share) + sine(number) * out,
+                    );
+                    mask.outline((0..DOT_POINTS).map(move |point| {
+                        let (sine, cosine) = sine_cosine(point as f64 / DOT_POINTS as f64);
+                        (x + radius * cosine as f32, y + radius * sine as f32)
+                    }));
+                }
+            }
+        });
+    }
+
     pub(super) fn draw_kings_cup(&self, pen: &mut Pen<'_, '_>, now_ns: u64) {
         let (ruler, roles, cup) = (&self.ruler, &self.roles, &self.kings_cup);
         pen.fill(pen.bounds(), roles.background);
@@ -244,6 +298,7 @@ impl Ui {
                 let fade = 1.0 - ease(share_of(since, FADE_NS));
                 return self.draw_hand(pen, (game.cards_left(), at), fade, true);
             }
+            Stage::Burst(_) => return self.draw_burst(pen, since),
             Stage::Shown(card) | Stage::Mate(card) | Stage::Over(card) => card,
         };
         self.draw_table(pen, (game.kings(), game.cards_left()), &[]);
@@ -282,6 +337,7 @@ impl Ui {
                 (String::from("DRINK THE CUP"), format!("CLICK FOR {}'S TURN", cup.name(game.next())))
             }
             _ if card.is_mate() => (String::new(), String::from("CLICK TO PICK A MATE")),
+            _ if card.is_question() => (String::new(), String::from("CLICK FOR THE BOT'S QUESTION")),
             _ => (String::new(), format!("CLICK FOR {}'S TURN", cup.name(game.next()))),
         };
         if said.is_empty() {

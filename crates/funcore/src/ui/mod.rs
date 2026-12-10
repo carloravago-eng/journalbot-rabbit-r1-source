@@ -656,6 +656,9 @@ impl Ui {
         if matches!(self.screen, Some(Screen::Finder(_))) {
             self.advance_review(now_ns);
         }
+        if self.screen == Some(Screen::KingsCup) {
+            self.advance_kings_cup(now_ns);
+        }
         if let Some(id) = self.keys_up() {
             self.keyboard_mut(id).advance(now_ns);
         }

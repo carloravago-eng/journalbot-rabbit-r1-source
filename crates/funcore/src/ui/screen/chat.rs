@@ -722,6 +722,12 @@ impl Ui {
         self.chat.opened_from.filter(|_| self.does_chat_show())
     }
 
+    /// Opens the conversation over what shows, which going back returns to, the robot speaking first as `told`.
+    pub(super) fn open_chat_told(&mut self, told: String, now_ns: u64) {
+        self.open_chat_over(now_ns);
+        self.chat.bids.push(Bid::Job(Chore::Game(told)));
+    }
+
     // Opens the conversation over what shows, which going back returns to, the rail on its line; the one the rail opened is entered.
     fn open_chat_over(&mut self, now_ns: u64) {
         if self.does_chat_show() {

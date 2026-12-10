@@ -43,8 +43,16 @@ pub fn to_message(stamp: &str, heard: Option<&str>, words: &str) -> String {
     }
 }
 
-/// What a message said while King's Cup shows tells the model.
-pub(crate) const KINGS_CUP_NOTE: &str = "[The user is playing King's Cup, the drinking game, on the device right now. Any names they say are the players, in the order they sit: call start_kings_cup with them at once, without asking which game or whether they are sure. When they ask for a new game, call it again with the same players.]";
+/// The message a game has the robot speak first with: what it is told, after the stamp.
+pub fn to_game_message(stamp: &str, told: &str) -> String {
+    format!("{stamp} {told}")
+}
+
+/// What a message said while King's Cup is set up tells the model.
+pub(crate) const KINGS_CUP_SETUP_NOTE: &str = "[The user is setting up King's Cup, the drinking game, on the device right now. Any names they say are the players, in the order they sit: call start_kings_cup with them at once, without asking which game or whether they are sure.]";
+
+/// What a message said while King's Cup is played tells the model.
+pub(crate) const KINGS_CUP_NOTE: &str = "[The user is in the middle of a game of King's Cup on the device. Names they say now are answers or choices in the game, not new players: call start_kings_cup only when they ask for a new game, with the same players unless they name others.]";
 
 /// A message with what the screen that showed tells of where the user was, where it tells anything.
 pub fn with_note(message: String, note: Option<&str>) -> String {
