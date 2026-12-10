@@ -20,6 +20,11 @@ const FULL_PERCENT: u8 = 100;
 // Kit's battery: dots lit from the left as far as the level reaches, and the points of each dot's outline.
 const BATTERY_DOTS: usize = 5;
 const DOT_POINTS: usize = 12;
+// While the battery charges a swell runs along the dots from the left, once in this many nanoseconds, from a dot's
+// width before the first to one past the last; how much larger it makes a dot, and how far either side it reaches.
+const RIPPLE_NS: u64 = 1_400_000_000;
+const RIPPLE_GROW: f32 = 0.45;
+const RIPPLE_REACH: f32 = 1.2;
 const DRAINING: [&str; 8] = [
     icon!("battery_0_bar"),
     icon!("battery_1_bar"),
@@ -92,6 +97,7 @@ pub(super) struct Corner {
     body: (Point, Point),
     icon: Option<usize>,
     dots: Option<usize>,
+    is_charging: bool,
 }
 
 fn battery_icon(level: Option<u8>, supply: Supply) -> usize {
@@ -123,15 +129,31 @@ impl Corner {
                 .unwrap_or((Point { x: 0.0, y: 0.0 }, Point { x: 1.0, y: 1.0 }))
         };
         let (extent, body) = (bounds(&icons), bounds(&icons[..DRAINING.len()]));
-        Corner { icons, extent, body, icon: None, dots: None }
+        Corner { icons, extent, body, icon: None, dots: None, is_charging: false }
     }
 
     // Takes the level and the supply the battery's icon and dots show; true if either is another.
     pub(super) fn show(&mut self, level: Option<u8>, supply: Supply) -> bool {
-        let (icon, dots) = (Some(battery_icon(level, supply)), level.map(lit_dots));
-        let is_new = self.icon != icon || self.dots != dots;
-        (self.icon, self.dots) = (icon, dots);
+        let (icon, dots, is_charging) =
+            (Some(battery_icon(level, supply)), level.map(lit_dots), supply == Supply::Charging);
+        let is_new = self.icon != icon || self.dots != dots || self.is_charging != is_charging;
+        (self.icon, self.dots, self.is_charging) = (icon, dots, is_charging);
         is_new
+    }
+
+    /// True while the battery charges, which Kit's dots ripple for.
+    pub(super) const fn is_charging(&self) -> bool {
+        self.is_charging
+    }
+
+    // How much larger the charging swell makes the dot at `dot` at `now_ns`; one while the battery does not charge.
+    fn ripple_at(&self, dot: usize, now_ns: u64) -> f32 {
+        if !self.is_charging {
+            return 1.0;
+        }
+        let share = (now_ns % RIPPLE_NS) as f32 / RIPPLE_NS as f32;
+        let front = share * (BATTERY_DOTS as f32 + 2.0 * RIPPLE_REACH) - RIPPLE_REACH;
+        1.0 + RIPPLE_GROW * (1.0 - (dot as f32 - front).abs() / RIPPLE_REACH).max(0.0)
     }
 
     fn trace_battery(&self, mask: &mut Mask, right: f32, top: f32, side: f32) {
@@ -200,7 +222,7 @@ impl Corner {
     }
 
     // The battery as a row of dots at the top line's right, in the battery's colour as far as its level reaches and
-    // in the rules' after; where it begins.
+    // in the rules' after, a swell running along them while it charges; where it begins.
     fn draw_dots(&self, pen: &mut Pen<'_, '_>, kit: &Kit<'_>, facts: &CornerFacts<'_>) -> i32 {
         let (ruler, roles, gap) = (kit.ruler, kit.roles, kit.ruler.gap);
         let (radius, step) = (ruler.small() as f32 / 4.0, ruler.small() as f32 * 0.75);
@@ -210,7 +232,7 @@ impl Corner {
         for (colour, dots) in [(battery_colour(kit, facts), 0..lit), (roles.rule, lit..BATTERY_DOTS)] {
             pen.cover(colour, roles.background, |mask| {
                 for dot in dots {
-                    let x = first + dot as f32 * step;
+                    let (x, radius) = (first + dot as f32 * step, radius * self.ripple_at(dot, kit.ticking.draw_ns));
                     mask.outline((0..DOT_POINTS).map(move |point| {
                         let (sine, cosine) = sine_cosine(point as f64 / DOT_POINTS as f64);
                         (x + radius * cosine as f32, middle + radius * sine as f32)

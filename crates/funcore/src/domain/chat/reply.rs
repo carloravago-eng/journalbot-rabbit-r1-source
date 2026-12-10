@@ -139,12 +139,12 @@ mod tests {
         assert_eq!(reply.take_event(Event::Text("Gut".into())), Update::Text(entry("Ja. Gut")));
         assert_eq!(reply.take_event(Event::Searching), Update::Search);
         assert_eq!(reply.take_event(Event::Other), Update::Nothing);
-        assert_eq!(reply.take_passages(false), ["Ja."]);
+        assert!(reply.take_passages(false).is_empty(), "a first sentence too short waits for more");
         assert!(reply.next_round(&answer(), &[call()]), "calls and no text: the model is asked again");
         reply.begin_round("12:01".into());
         let Update::Text(shown) = reply.take_event(Event::Text("Mehr".into())) else { panic!() };
         assert_eq!(shown.text, "Mehr", "the entry shows its round alone");
-        assert_eq!(reply.take_passages(true), ["Gut", "Mehr"], "the voice says the rounds apart");
+        assert_eq!(reply.take_passages(true), ["Ja. Gut", "Mehr"], "the voice says the rounds apart");
     }
 
     #[test]

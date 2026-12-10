@@ -573,6 +573,7 @@ impl Ui {
             || !self.is_calm
             || self.passage.is_some()
             || self.ticking.is_moving()
+            || self.does_corner_ripple()
     }
 
     /// True while frames are heavy to draw.

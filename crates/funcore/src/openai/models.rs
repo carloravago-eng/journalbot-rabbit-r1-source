@@ -146,7 +146,7 @@ impl Task {
     }
 }
 
-pub(super) const VOICE: &str = "alloy";
+pub(super) const VOICE: &str = "cedar";
 /// The limit on each piece of an answer before the connection counts as dead: as long as a long recording's words, the conversation's thinking or a picture may take.
 pub const TIMEOUT: Duration = Duration::from_secs(120);
 

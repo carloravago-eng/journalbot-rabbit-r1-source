@@ -11,7 +11,7 @@ pub(super) mod window;
 
 use super::Ui;
 use super::bar::{Bar, BarStyle, BarText, Status, Typing, WordPlace, letter_count};
-use super::corner::CornerFacts;
+use super::corner::{CornerFacts, CornerStyle};
 use super::edit::{CaretMark, draw_band, draw_eye, draw_secret, eye_box, parts};
 use super::field::{cells, cut};
 use super::gauge::{BlockRow, ClockPlace, Gauge, Scale, Sweep};
@@ -304,6 +304,11 @@ impl Ui {
     // True while the corner's time, battery, network and bell show where the theme puts them.
     pub(in crate::ui) fn does_corner_show(&self) -> bool {
         self.do_stages_show() || self.is_menu_home() || self.does_rail_show()
+    }
+
+    // Kit's battery dots ripple while the battery charges, wherever they show.
+    pub(in crate::ui) fn does_corner_ripple(&self) -> bool {
+        self.look().corner == CornerStyle::Dots && self.corner.is_charging() && self.does_corner_show()
     }
 
     pub(super) fn is_on_battery(&self, (start, at): ((i32, i32), (i32, i32))) -> bool {

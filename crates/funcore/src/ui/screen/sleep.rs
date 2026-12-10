@@ -5,6 +5,7 @@ use crate::domain::rundown;
 use crate::hw::power::doze::Doze;
 use crate::input::Event;
 use crate::ui::Ui;
+use crate::ui::robot::Activity;
 use alloc::string::String;
 
 pub(crate) const IDLE_TO_SLEEP_NS: u64 = 60_000_000_000;
@@ -119,9 +120,11 @@ impl Ui {
             || self.is_call_unwatched()
     }
 
+    // While the robot speaks the screen stays on, so its speaking shows.
     pub(crate) fn darken(&mut self, now_ns: u64) {
         let input_ns = *self.input_at.get_or_insert(now_ns);
-        let is_due = self.is_unwatched() && now_ns.saturating_sub(input_ns) >= DARK_UNDER_TASK_NS;
+        let is_watched = self.activity() == Activity::Speaking;
+        let is_due = self.is_unwatched() && !is_watched && now_ns.saturating_sub(input_ns) >= DARK_UNDER_TASK_NS;
         self.is_dark = !self.charge.is_plugged && (self.is_dark || is_due);
     }
 

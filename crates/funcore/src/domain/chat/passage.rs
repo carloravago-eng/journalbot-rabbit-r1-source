@@ -4,6 +4,9 @@ use alloc::vec::Vec;
 
 const SENTENCE_ENDS: [char; 4] = ['.', '!', '?', '\u{2026}'];
 const MIN_STOP_LETTERS: usize = 2;
+// The first passage runs to the first sentence end this many bytes in at the least, so the voice starts on more
+// than a word or two and the joins it has to cross are fewer.
+const FIRST_BYTES: usize = 40;
 const SCHEMES: [&str; 2] = ["https://", "http://"];
 
 fn is_address(word: &str) -> bool {
@@ -69,7 +72,7 @@ fn passage_end(text: &str, is_first: bool) -> Option<usize> {
             _ => {}
         }
         let is_stop = SENTENCE_ENDS.contains(&character) && text[end..].starts_with(char::is_whitespace);
-        if is_first && depth <= 0 && is_stop && letters >= MIN_STOP_LETTERS {
+        if is_first && depth <= 0 && is_stop && letters >= MIN_STOP_LETTERS && end >= FIRST_BYTES {
             return Some(end);
         }
         letters = if character.is_alphabetic() { letters + 1 } else { 0 };
@@ -103,6 +106,7 @@ impl Passages {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::format;
     use alloc::vec;
 
     fn all(reply: &str) -> Vec<String> {
@@ -113,12 +117,14 @@ mod tests {
     #[test]
     fn first_sentence_then_lines() {
         let mut passages = Passages::default();
+        let first = "Hallo du. Wie geht es dir heute an diesem Morgen?";
         assert_eq!(passages.next("Hallo", false), None);
-        assert_eq!(passages.next("Hallo du. Wie", false).as_deref(), Some("Hallo du."));
-        assert_eq!(passages.next("Hallo du. Wie geht es?", false), None);
-        assert_eq!(passages.next("Hallo du. Wie geht es?\nGut", false).as_deref(), Some("Wie geht es?"));
-        assert_eq!(passages.next("Hallo du. Wie geht es?\nGut", true).as_deref(), Some("Gut"));
-        assert_eq!(passages.next("Hallo du. Wie geht es?\nGut", true), None);
+        assert_eq!(passages.next("Hallo du. Wie", false), None, "a first sentence too short waits for the next");
+        assert_eq!(passages.next(&format!("{first} Und"), false).as_deref(), Some(first));
+        assert_eq!(passages.next(&format!("{first} Und du?"), false), None);
+        assert_eq!(passages.next(&format!("{first} Und du?\nGut"), false).as_deref(), Some("Und du?"));
+        assert_eq!(passages.next(&format!("{first} Und du?\nGut"), true).as_deref(), Some("Gut"));
+        assert_eq!(passages.next(&format!("{first} Und du?\nGut"), true), None);
     }
 
     #[test]
