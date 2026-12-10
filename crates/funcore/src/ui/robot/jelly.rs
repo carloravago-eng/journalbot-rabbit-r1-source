@@ -12,19 +12,26 @@ const MODE_PHASES: [f32; MODES] = [0.3, 1.7, 4.1, 2.6];
 const MODE_STIFFNESS: f32 = 10.0;
 const MODE_STEP: f32 = 3.5;
 const MODE_DAMPING: f32 = 3.2;
+// How much more the wobbles are damped as the voice falls quiet, so the blob still wobbles through words and
+// settles fast in a pause.
+const SETTLE: f32 = 4.0;
 const MODE_REACH: f32 = 0.32;
 const MODE_MOST: f32 = 1.2;
 const SPIN: f32 = 1.5;
-// A loud word's kick to the wobbles and the hop it starts, no closer than a gap after the last.
-const LOUD: f32 = 0.78;
-const KICK: f32 = 2.0;
-const HOP: f32 = 4.2;
-const HOP_GAP: f32 = 0.5;
+// A loud word's kick to the wobbles and the hop it starts from the ground, no closer than a gap after the last;
+// and how hard the voice keeps the edge jiggling while it lasts.
+const LOUD: f32 = 0.6;
+const KICK: f32 = 3.0;
+const HOP: f32 = 7.0;
+const HOP_GAP: f32 = 0.3;
+const GROUND: f32 = 0.05;
+const JIGGLE: f32 = 25.0;
+const JIGGLE_PACES: [f32; MODES] = [7.0, 11.0, 13.0, 17.0];
 // In dots and seconds: its size, where it rests, how it drifts, falls and lands.
-const RADIUS: f32 = 2.5;
-const SWELL: f32 = 0.7;
+const RADIUS: f32 = 1.6;
+const SWELL: f32 = 2.0;
 const FOLLOW: f32 = 12.0;
-const HOME: (f32, f32) = (7.0, 5.5);
+const HOME: (f32, f32) = (7.0, 6.3);
 const DRIFT: [(f32, f32); 2] = [(1.5, 0.8), (0.5, 1.9)];
 const PULL: f32 = 30.0;
 const DRAG: f32 = 7.0;
@@ -35,7 +42,11 @@ const SQUASH_DAMPING: f32 = 9.0;
 const SQUASH_SHARE: f32 = 0.06;
 const SQUASH_MOST: f32 = 0.22;
 const SQUASH_LIFT: f32 = 0.6;
-// The voice's own rhythm: phrases of words with a pause after each, since the robot hears no level.
+/// The voice's level is its largest sample against the loudest it has reached of late, which fades by this share
+/// at every look, and is never taken as less than the floor, so a quiet voice moves the blob as a loud one does.
+pub(super) const PEAK_FADE: f32 = 0.995;
+pub(super) const PEAK_FLOOR: f32 = 2_000.0;
+// A rhythm of its own for the voice until the speaker's level comes: phrases of words with a pause after each.
 const PHRASE: f32 = 3.0;
 const WORDS: f32 = 2.2;
 // The longest step one frame moves it, so a slow frame never throws it.
@@ -48,7 +59,7 @@ fn sine(radians: f32) -> f32 {
 }
 
 // How loud the voice seems a time into the speech: words, then a pause, phrase after phrase.
-fn speech_level(seconds: f32) -> f32 {
+pub(super) fn speech_level(seconds: f32) -> f32 {
     let into = seconds % PHRASE;
     if into < WORDS { loudness(into) } else { 0.0 }
 }
@@ -123,14 +134,15 @@ impl Jelly {
         }
     }
 
-    /// Moves the blob on to `seconds` into the speech.
-    pub(super) fn advance(&mut self, seconds: f32) {
+    /// Moves the blob on to `seconds` into the speech, at the level the voice is heard at, from 0 to 1, where
+    /// one has come.
+    pub(super) fn advance(&mut self, seconds: f32, voice: Option<f32>) {
         let step = (seconds - self.seconds).clamp(0.0, STEP_MOST);
         self.seconds = seconds;
         if step <= 0.0 {
             return;
         }
-        let level = speech_level(seconds);
+        let level = voice.unwrap_or_else(|| speech_level(seconds));
         self.level += (level - self.level) * (step * FOLLOW).min(1.0);
         let is_loud = level > LOUD;
         if is_loud && !self.was_loud {
@@ -139,15 +151,17 @@ impl Jelly {
             for (number, mode) in self.modes.iter_mut().enumerate() {
                 mode.1 += if number.is_multiple_of(2) { way } else { -way };
             }
-            if seconds - self.last_hop > HOP_GAP {
+            if seconds - self.last_hop > HOP_GAP && self.down.0 >= HOME.1 - GROUND {
                 self.last_hop = seconds;
                 self.down.1 -= HOP;
             }
         }
         self.was_loud = is_loud;
         for (number, mode) in self.modes.iter_mut().enumerate() {
+            mode.1 += JIGGLE * level * sine(JIGGLE_PACES[number] * seconds) * step;
             let stiffness = MODE_STIFFNESS + number as f32 * MODE_STEP;
-            mode.1 += (-stiffness * stiffness * mode.0 - MODE_DAMPING * mode.1) * step;
+            let damping = MODE_DAMPING + SETTLE * (1.0 - self.level).max(0.0);
+            mode.1 += (-stiffness * stiffness * mode.0 - damping * mode.1) * step;
             mode.0 += mode.1 * step;
         }
         let target = HOME.0 + DRIFT.iter().map(|(reach, pace)| reach * sine(pace * seconds)).sum::<f32>();
@@ -186,7 +200,7 @@ mod tests {
         let mut seconds = from;
         while seconds < to {
             seconds += FRAME;
-            jelly.advance(seconds);
+            jelly.advance(seconds, None);
             each(jelly);
         }
     }
@@ -208,6 +222,23 @@ mod tests {
         });
         assert!(highest < HOME.1 - 0.3, "loud words make it hop: highest {highest}");
         assert!(is_inside, "and it never leaves the grid");
+    }
+
+    #[test]
+    fn follows_the_voice() {
+        let (mut quiet, mut loud) = (Jelly::new(), Jelly::new());
+        let (mut quiet_top, mut loud_top) = (HOME.1, HOME.1);
+        let mut seconds = 0.0;
+        while seconds < WORDS {
+            seconds += FRAME;
+            quiet.advance(seconds, Some(0.0));
+            // Words on and off five times a second, as loud as the voice goes.
+            loud.advance(seconds, Some(if (seconds * 5.0) % 1.0 < 0.5 { 1.0 } else { 0.0 }));
+            (quiet_top, loud_top) = (quiet_top.min(quiet.down.0), loud_top.min(loud.down.0));
+        }
+        assert!((quiet_top - HOME.1).abs() < 1e-3, "a silent voice never makes it hop: {quiet_top}");
+        assert!(loud_top < HOME.1 - 0.3, "loud words do: {loud_top}");
+        assert!(loud.blob().radius > quiet.blob().radius, "and it swells with the voice");
     }
 
     #[test]

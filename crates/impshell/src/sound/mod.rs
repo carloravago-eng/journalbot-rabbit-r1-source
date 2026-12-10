@@ -74,6 +74,11 @@ pub fn level_fd() -> RawFd {
     CARD.fd()
 }
 
+/// The largest sample of the block the speaker plays at `now_ns`, before its volume; nought while it plays nothing.
+pub fn speaker_peak(now_ns: u64) -> u32 {
+    CARD.lock().speaker_peak(now_ns)
+}
+
 /// Takes the largest sample of the block the microphone recorded last, nought while it records nothing.
 pub fn take_peak() -> u32 {
     CARD.clear();
@@ -247,9 +252,11 @@ fn write_blocks(
         if stop.is_raised() || !(feed.next)(&mut block, delay) {
             break;
         }
-        // A block whose card state another thread holds plays at the gain the last did: a call's thread waits on no lower one.
-        if let Some(card) = CARD.try_lock() {
+        // A block whose card state another thread holds plays at the gain the last did, and is heard as no level: a call's thread waits on no lower one.
+        let loudest = u32::from(peak(&block));
+        if let Some(mut card) = CARD.try_lock() {
             level = card.gain(gain);
+            card.play(loudest, (sys::monotonic_ns(), delay));
         }
         volume::scale(&mut block, level);
         (feed.heard)(Played::Block(&block));

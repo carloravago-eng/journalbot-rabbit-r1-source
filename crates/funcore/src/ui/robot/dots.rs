@@ -3,6 +3,7 @@
 
 use super::Piece;
 use super::jelly::Blob;
+use super::lava::Lamp;
 use super::look::Look;
 use crate::base::math::{atan2_turns, floor, sine_cosine, sqrt};
 use crate::gfx::icon::Point;
@@ -25,10 +26,6 @@ const ARC_THICKNESS: f32 = 0.6;
 const GAZE: f32 = 1.5;
 const HEAD: f32 = 2.0;
 const LEAN: f32 = 1.0;
-const MOUTH_ROW: usize = 8;
-const MOUTH_REACH: usize = 1;
-const MOUTH_DEPTH: f32 = 1.5;
-const SPEAKING: f32 = 0.1;
 const RIPPLE_SLANT: f32 = 0.3;
 const RIPPLE_REACH: f32 = 0.8;
 const RIPPLE_LEAD: f32 = 3.0;
@@ -95,6 +92,8 @@ pub(super) enum Moment {
     Searching(f32),
     // The jelly blob's shape, which its own springs move.
     Speaking(Blob),
+    // The lava lamp's blobs, which drift, melt together and swell with the voice.
+    Melting(Lamp),
 }
 
 /// A change of what the dots show, under way: what they showed before, which way the ring runs, and how far along
@@ -134,7 +133,6 @@ pub(super) fn does_swap(from: Option<Moment>, to: Option<Moment>) -> bool {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Dot {
     Eye,
-    Mouth,
     Voice,
     // The searching comet's head and its tail, which run past the soft edge whole.
     Comet,
@@ -195,13 +193,6 @@ fn face_at(look: &Look, (column, row): (usize, usize)) -> Dot {
     let middles = eye_middles(look);
     if middles.into_iter().zip(look.eyes).any(|(middle, open)| is_eye(look, open, at, middle)) {
         return Dot::Eye;
-    }
-    let depth = (MOUTH_DEPTH * look.mouth.max(0.0)) as usize;
-    let is_mouth = look.stretch > SPEAKING
-        && column.abs_diff(COLUMNS / 2) <= MOUTH_REACH
-        && (MOUTH_ROW..=MOUTH_ROW + depth).contains(&row);
-    if is_mouth {
-        return Dot::Mouth;
     }
     if look.ripple > 0.0 && look.ripple < 1.0 && is_swept(look.ripple * (COLUMNS as f32 + 2.0 * RIPPLE_LEAD), at) {
         return Dot::Rippled;
@@ -273,6 +264,7 @@ fn dot_at(look: &Look, moment: Option<Moment>, column: usize, row: usize) -> Dot
     let at = (column as f32, row as f32);
     match moment {
         Some(Moment::Speaking(blob)) => by_share(blob.share_at(at)),
+        Some(Moment::Melting(lamp)) => by_share(lamp.share_at(at)),
         Some(Moment::Listening(seconds)) => level_at(seconds, at),
         Some(Moment::Waking(seconds)) => wake_at(seconds, at),
         // Searching: the eyes follow the comet round them.
@@ -345,7 +337,7 @@ pub(super) fn outlines(
                 Dot::Comet => (Piece::Body, LIT),
                 Dot::Tail => (Piece::Body, RIPPLED),
                 _ if edge <= EDGE_GONE => (Piece::Grid, FAINT),
-                Dot::Mouth | Dot::Voice => (Piece::Body, LIT * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
+                Dot::Voice => (Piece::Body, LIT * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
                 Dot::Rippled => (Piece::Body, RIPPLED * (EDGE_LEAST + (1.0 - EDGE_LEAST) * edge)),
             };
             circle(points, (left + column as f32 * space, top + row as f32 * space), share * pop * space);
@@ -358,6 +350,7 @@ pub(super) fn outlines(
 mod tests {
     use super::*;
     use crate::ui::robot::jelly::Jelly;
+    use crate::ui::robot::lava::Lava;
 
     fn count(look: &Look, moment: Option<Moment>, dot: Dot) -> usize {
         let mut total = 0;
@@ -373,13 +366,13 @@ mod tests {
     fn eyes_open_at_rest_and_shut_asleep() {
         let (open, shut) = (count(&Look::REST, None, Dot::Eye), count(&Look::ASLEEP, None, Dot::Eye));
         assert!(open > shut && shut > 0, "open eyes light more dots than shut ones: {open} and {shut}");
-        assert_eq!(count(&Look::REST, None, Dot::Mouth), 0, "no mouth while quiet");
     }
 
     #[test]
     fn voice_hides_face() {
         for seconds in [0.0, 0.4, 1.3, 7.9] {
-            for moment in [Moment::Speaking(Jelly::new().blob()), Moment::Listening(seconds)] {
+            let (blob, lamp) = (Jelly::new().blob(), Lava::new().lamp());
+            for moment in [Moment::Speaking(blob), Moment::Melting(lamp), Moment::Listening(seconds)] {
                 assert_eq!(count(&Look::REST, Some(moment), Dot::Eye), 0, "no eyes in {moment:?}");
                 assert!(count(&Look::REST, Some(moment), Dot::Voice) > 0, "the voice lights dots in {moment:?}");
             }
@@ -403,7 +396,6 @@ mod tests {
             assert!(count(&Look::REST, moment, Dot::Eye) > 0, "the eyes stay while searching");
             assert!(count(&Look::REST, moment, Dot::Comet) > 0, "and the comet shows at {seconds} s");
         }
-        assert_eq!(count(&Look::REST.stretch(1.0), Some(Moment::Searching(0.0)), Dot::Mouth), 0, "with no mouth");
     }
 
     #[test]

@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(text_at(&update, &["session", "reasoning", "effort"]), Some("minimal"), "it thinks the least");
         assert!(
             update.ends_with(
-                "\",\"audio\":{\"input\":{\"turn_detection\":null},\"output\":{\"format\":{\"type\":\"audio/pcm\",\"rate\":24000},\"voice\":\"marin\"}}}}"
+                "\",\"audio\":{\"input\":{\"turn_detection\":null},\"output\":{\"format\":{\"type\":\"audio/pcm\",\"rate\":24000},\"voice\":\"alloy\"}}}}"
             ),
             "nothing listens for a voice, and the one voice of every model that speaks reads: {update}"
         );

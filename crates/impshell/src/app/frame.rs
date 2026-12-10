@@ -44,6 +44,7 @@ impl App {
     pub(super) fn tick(&mut self, now: u64, pass: &mut Pass) {
         self.cycle.note_change(self.ui.set_time(sys::realtime_seconds()));
         self.cycle.note_change(self.ui.fade(now));
+        self.ui.hear_speaker(sound::speaker_peak(now));
         let action = self.ui.tick(now);
         self.act(action, now, pass);
         if let Some(is_dark) = self.light.set_dark(self.ui.is_awake(), self.ui.is_dark()) {

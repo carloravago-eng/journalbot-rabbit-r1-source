@@ -444,6 +444,11 @@ impl Ui {
         has_new_phase
     }
 
+    /// Takes the largest sample of the block the speaker plays now, which the speaking robot moves to.
+    pub fn hear_speaker(&mut self, peak: u32) {
+        self.robot.hear(peak);
+    }
+
     /// Takes the largest sample of the block the microphone recorded last; true if the screen changed.
     #[must_use]
     pub fn set_microphone(&mut self, peak: u32) -> bool {

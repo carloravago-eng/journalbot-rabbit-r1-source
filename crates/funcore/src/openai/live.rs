@@ -88,7 +88,7 @@ mod tests {
         );
         assert!(
             start.ends_with(
-                "\",\"audio\":{\"format\":{\"type\":\"audio/pcm\",\"rate\":24000},\"output\":{\"voice\":\"marin\"}}}}"
+                "\",\"audio\":{\"format\":{\"type\":\"audio/pcm\",\"rate\":24000},\"output\":{\"voice\":\"alloy\"}}}}"
             ),
             "{start}"
         );

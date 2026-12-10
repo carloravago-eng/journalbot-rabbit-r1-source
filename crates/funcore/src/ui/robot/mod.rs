@@ -2,6 +2,7 @@ mod bars;
 mod dots;
 mod gestures;
 mod jelly;
+mod lava;
 mod look;
 mod parts;
 
@@ -25,11 +26,14 @@ use gestures::{
     UNPLUGGED, USUAL, WAKE, WARY, WINK, WORRIED,
 };
 use jelly::Jelly;
+use lava::Lava;
 use parts::{Parts, Z_RISE, Z_SIZE};
 
 // How the robot is drawn: dot-matrix eyes, else a row of bars, else the original robot.
 const AS_DOTS: bool = true;
 const AS_BARS: bool = false;
+// While it speaks the dots show the lava lamp; false shows the bouncing jelly blob.
+const AS_LAVA: bool = true;
 /// Whether the robot at home turns as the device tilts: the original robot alone does.
 pub(super) const TURNS: bool = !(AS_DOTS || AS_BARS);
 
@@ -291,9 +295,13 @@ pub struct Robot {
     glow: f32,
     activity_ns: Option<u64>,
     jelly: Jelly,
+    lava: Lava,
     wake_ns: Option<u64>,
     moment: Option<Moment>,
     swap: Option<(Swap, u64)>,
+    // The level the speaker is heard at, from 0 to 1, once any has come while the robot speaks.
+    voice: Option<f32>,
+    loudest: f32,
     points: RefCell<Vec<Point>>,
 }
 
@@ -332,9 +340,12 @@ impl Robot {
             glow: 0.0,
             activity_ns: None,
             jelly: Jelly::new(),
+            lava: Lava::new(),
             wake_ns: None,
             moment: None,
             swap: None,
+            voice: None,
+            loudest: 0.0,
             points,
         }
     }
@@ -386,6 +397,16 @@ impl Robot {
         if core::mem::replace(&mut self.activity, activity) != activity {
             self.is_opening = activity.opening().is_some();
             self.activity_ns = None;
+        }
+    }
+
+    /// Takes the largest sample the speaker plays now; the blob follows the voice from the first that is heard.
+    pub(super) fn hear(&mut self, loudest: u32) {
+        let loudest = loudest as f32;
+        self.loudest = (self.loudest * jelly::PEAK_FADE).max(loudest).max(jelly::PEAK_FLOOR);
+        let level = loudest / self.loudest;
+        if level > 0.0 || self.voice.is_some() {
+            self.voice = Some(level);
         }
     }
 
@@ -661,10 +682,15 @@ impl Robot {
             Activity::Searching => Moment::Searching(seconds),
             Activity::Speaking => {
                 if is_new {
-                    self.jelly = Jelly::new();
+                    (self.jelly, self.lava, self.voice) = (Jelly::new(), Lava::new(), None);
                 }
-                self.jelly.advance(seconds);
-                Moment::Speaking(self.jelly.blob())
+                if AS_LAVA {
+                    self.lava.advance(seconds, self.voice);
+                    Moment::Melting(self.lava.lamp())
+                } else {
+                    self.jelly.advance(seconds, self.voice);
+                    Moment::Speaking(self.jelly.blob())
+                }
             }
             _ => {
                 self.activity_ns = None;

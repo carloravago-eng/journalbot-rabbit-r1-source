@@ -3,7 +3,7 @@
 use super::loudness;
 use super::volume::{self, UNITY};
 use crate::base::bytes::{le32, until_zero};
-use crate::base::time::MICROS_PER_SECOND;
+use crate::base::time::{MICROS_PER_SECOND, NANOS_PER_SECOND};
 use crate::codec::aac;
 use alloc::format;
 use alloc::string::String;
@@ -137,6 +137,13 @@ pub enum Gain {
     Sounds,
 }
 
+// The blocks played last the speaker's level is kept for, more than the kernel holds to play, and how long one is
+// heard for after it is due: a block's time and a little over.
+const SPEAKER_TRAIL: usize = 8;
+const SPEAKER_HEARD_NS: u64 = 40_000_000;
+// A place of the trail no block has filled, never due.
+const NOTHING_HEARD: (u64, u32) = (u64::MAX, 0);
+
 /// The gains and the holders of the microphone and the speaker, shared by every thread of the card.
 #[derive(Debug)]
 pub struct CardState {
@@ -147,6 +154,9 @@ pub struct CardState {
     peak: u32,
     is_speaker_held: bool,
     speaker_waiters: u32,
+    // The largest sample of each block handed to the speaker last, with when it is heard, the newest at `heard_at`.
+    heard: [(u64, u32); SPEAKER_TRAIL],
+    heard_at: usize,
 }
 
 impl Default for CardState {
@@ -159,6 +169,8 @@ impl Default for CardState {
             peak: 0,
             is_speaker_held: false,
             speaker_waiters: 0,
+            heard: [NOTHING_HEARD; SPEAKER_TRAIL],
+            heard_at: 0,
         }
     }
 }
@@ -228,6 +240,22 @@ impl CardState {
 
     pub const fn free_speaker(&mut self) {
         self.is_speaker_held = false;
+        self.heard = [NOTHING_HEARD; SPEAKER_TRAIL];
+    }
+
+    /// Takes the largest sample of a block handed to the speaker at `now_ns`, before its volume, with the samples
+    /// the card still holds to play before it.
+    pub fn play(&mut self, loudest: u32, (now_ns, waiting): (u64, usize)) {
+        let due_ns = now_ns + waiting as u64 * NANOS_PER_SECOND / u64::from(aac::RATE);
+        self.heard_at = (self.heard_at + 1) % SPEAKER_TRAIL;
+        self.heard[self.heard_at] = (due_ns, loudest);
+    }
+
+    /// The largest sample of the block the speaker plays at `now_ns`: the latest due by then, nought where none is
+    /// heard now.
+    pub fn speaker_peak(&self, now_ns: u64) -> u32 {
+        let heard = self.heard.iter().filter(|(due_ns, _)| *due_ns <= now_ns).max_by_key(|(due_ns, _)| *due_ns);
+        heard.filter(|(due_ns, _)| now_ns - due_ns < SPEAKER_HEARD_NS).map_or(0, |(_, loudest)| *loudest)
     }
 
     /// True while no player waits for the speaker a sound played aside holds.
@@ -324,6 +352,20 @@ mod tests {
         assert!(card.is_off() && !card.is_quiet(), "a sound asked for keeps the device up before it has the speaker");
         card.stop_awaiting();
         assert!(card.is_quiet(), "one that never came to wait counts no more");
+    }
+
+    #[test]
+    fn speaker_heard_when_played() {
+        let mut card = CardState::default();
+        let block = aac::FRAME as u64 * NANOS_PER_SECOND / u64::from(aac::RATE);
+        card.play(1_000, (0, 0));
+        card.play(9_000, (0, aac::FRAME));
+        assert_eq!(card.speaker_peak(0), 1_000, "the block that plays now is heard now");
+        assert_eq!(card.speaker_peak(block), 9_000, "and the one behind it once the card has played the first");
+        assert_eq!(card.speaker_peak(block + SPEAKER_HEARD_NS), 0, "after which nothing is");
+        card.play(5_000, (block, 0));
+        card.free_speaker();
+        assert_eq!(card.speaker_peak(block), 0, "a speaker let go plays nothing");
     }
 
     #[test]
